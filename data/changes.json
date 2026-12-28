@@ -1,0 +1,26 @@
+{
+  "updated": "December 24, 2026",
+  "note": "Demo copy of the public list of program changes. The nonprofit keeps the real list current. It names no one.",
+  "items": [
+    {"id": "2027-01-ah-work-rules", "programs": ["magi_adult"], "starts": "January 1, 2027",
+     "title": "Adult Apple Health: work rules and renewals every 6 months",
+     "what": "Adults 19 to 64 on the adult (expansion) Apple Health program will need to show work or another activity, and renew every 6 months instead of every year.",
+     "todo": "If you have a disability or are medically frail, you may be exempt. Ask about Classic Apple Health or Apple Health for Workers with Disabilities.",
+     "source": "Washington Health Care Authority, read December 2026"},
+    {"id": "2025-12-dvr-waitlist", "programs": ["dvr"], "starts": "December 8, 2025",
+     "title": "DVR job help: new applicants go on a waiting list",
+     "what": "The Division of Vocational Rehabilitation closed all its priority groups, so new people wait for services.",
+     "todo": "Apply anyway to get your place on the list (DSHS 11-022), and ask about other job help while you wait.",
+     "source": "DSHS DVR, read December 2026"},
+    {"id": "2026-01-able-age-46", "programs": ["able"], "starts": "January 1, 2026",
+     "title": "ABLE savings accounts: disability can now begin before 46",
+     "what": "The age when a disability must have started rose from 26 to 46.",
+     "todo": "If your disability began before you turned 46, you can open an ABLE account to save without losing SSI or Apple Health.",
+     "source": "Social Security, read December 2026"},
+    {"id": "2025-07-dda-no-yearly-call", "programs": ["dda_services", "dda_eligibility"], "starts": "July 1, 2025",
+     "title": "DDA: no more yearly calls if you get no paid services",
+     "what": "DDA stopped its yearly contact with clients who have no paid services.",
+     "todo": "If your needs change, call your DDA office yourself to ask for an assessment or services.",
+     "source": "DSHS DDA, read December 2026"}
+  ]
+}
