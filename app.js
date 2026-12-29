@@ -488,7 +488,7 @@
   // ------------------------------------------------------------------ the questions
   const MASON_Q = { id: "@mason", kind: "choice", text: "Are you a Mason?", help: "", fields: ["_app.mason"], options: [["no", "No"], ["yes", "Yes"], ["what", "What is a Mason?"]] };
   const FAMILY_Q = { id: "start.masonic", kind: "choice", text: "Is anyone in your family a Mason?", help: "Families of Masons can sometimes get extra help.", fields: ["start.masonic"],
-    options: [["spouse", "Yes, my husband"], ["widow", "Yes, my late husband was"], ["family", "Yes, my father or another relative"], ["none", "No, or I'm not sure"]] };
+    options: [["spouse", "Yes, my husband"], ["widow", "Yes, my late husband was"], ["family", "Yes, my father, grandfather or son"], ["none", "No, or I'm not sure"]] };
 
   function steps() {
     const st = S.st, a = S.doc._app, seq = [];
