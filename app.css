@@ -33,14 +33,16 @@ a{color:var(--link)}
 .sheet{padding:1.4rem 1.5rem max(env(safe-area-inset-bottom),1.75rem);flex:1;display:flex;flex-direction:column}
 .sheet>div,.sheet>form{flex:1;display:flex;flex-direction:column}
 
-/* Start */
-.start{background:var(--night)}
-.start .top{flex:1;display:flex}.start .in{display:flex;flex-direction:column}
-.start h1{font-size:2.25rem;line-height:1.1;margin-top:1.6rem}
-.house{width:100%;max-width:24rem;max-height:max(5rem,calc(60vh - 17rem));margin:0 auto;display:block}
-.startbody{flex:1;display:flex;flex-direction:column}.quiet{color:var(--on-night2);font-size:1.125rem}
-.start .sheet{background:var(--night);color:var(--on-night);flex:none;padding-top:0}.start .sheet:not(:has(.card)){display:none}
-.start .btn.ghost{color:var(--on-night)}.start .card summary{color:#fff}.start .card{border-color:#4a5fb3}
+/* Front page */
+.start h1{font-size:2.25rem;line-height:1.1;margin-top:1rem}
+.house{width:100%;max-width:22rem;max-height:max(5rem,calc(48vh - 14rem));margin:0 auto;display:block}
+.top .quiet{color:var(--lamp);font-weight:700}
+.start .top .note{background:var(--night2)}
+.start .top .actions{padding-top:.8rem}
+.start .btn.ghost{margin:.1rem 0}.top .btn.ghost{color:var(--on-night)}
+.start .sheet h2{font-size:1.625rem;margin:.6rem 0 .9rem}
+.start .plain{margin-bottom:1.4rem}.start .tight li{margin:.5rem 0}
+.top .lead{color:var(--lamp);font-weight:700;margin:.2rem 0 .5rem}
 
 /* Home: the sign and the trail */
 .sign{background:var(--night2);border-radius:1rem;padding:.375rem}

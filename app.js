@@ -234,7 +234,7 @@
     const t = h("h1", { tabindex: "-1", id: "title" }, title);
     const inner = opts.sign
       ? h("div", { class: "in" }, bar, S.doc && S.doc._app.sample ? sampleTag() : self.TEST_NOTE ? h("p", { class: "tag test" }, self.TEST_NOTE) : null, opts.above || null, h("div", { class: "sign" }, h("div", {}, t, opts.hero || null)), opts.below || null)
-      : h("div", { class: "in" }, bar, S.doc && S.doc._app.sample ? sampleTag() : self.TEST_NOTE ? h("p", { class: "tag test" }, self.TEST_NOTE) : null, opts.art || null, opts.step ? h("p", { class: "step" }, opts.step) : null, t, opts.hero || null);
+      : h("div", { class: "in" }, bar, S.doc && S.doc._app.sample ? sampleTag() : self.TEST_NOTE ? h("p", { class: "tag test" }, self.TEST_NOTE) : null, opts.art || null, opts.step ? h("p", { class: "step" }, opts.step) : null, opts.lead ? h("p", { class: "lead" }, opts.lead) : null, t, opts.hero || null);
     m.append(h("header", { class: "top" + (opts.full ? " full" : "") }, inner), h("div", { class: "sheet" }, body));
     m.classList.toggle("start", !!opts.full);
     t.focus({ preventScroll: true });
@@ -267,16 +267,36 @@
     if (files.length) {
       if (note) body.append(h("p", { class: "note", role: "status" }, note));
       for (const f of files) body.append(row(f.label, "Open", () => scrUnlock(f)));
-      body.append(btn("Start for someone new", begin), btn("See an example", scrSamples, "ghost"), btn("Open a saved copy", scrImport, "ghost"));
+      body.append(btn("Start for someone new", begin), btn("See an example", scrSamples, "ghost"), btn("Open a saved copy", scrImport, "ghost"), btn("About this app", () => scrWelcome(null, () => scrStart()), "ghost"));
       if (!standalone() && !inFrame()) body.append(installHint());
       return frame("Welcome back", body, { hero: h("p", {}, "Whose file would you like to open?") });
     }
-    if (!standalone() && !inFrame()) body.append(installHint());
-    frame("Find the help you may qualify for", body, { full: true, art: svg(HOUSE), hero: h("div", { class: "startbody" },
+    scrWelcome(note);
+  }
+
+  /** The front page: what this is, how it works, what it helps with. back: opened from inside the app. */
+  function scrWelcome(note, back) {
+    const step = (n, t, d) => h("li", {}, h("span", { class: "num", "aria-hidden": "true" }, String(n)), h("div", {}, h("strong", {}, t), h("p", { class: "sub" }, d)));
+    const item = (t, d) => h("li", {}, h("strong", {}, t), h("span", { class: "sub" }, d));
+    const body = h("div", {},
+      h("h2", {}, "How it works"),
+      h("ol", { class: "todo" }, step(1, "Answer a few questions", "One at a time, in plain words. Skip any you don't know."),
+        step(2, "See what may fit", "We show the best places to start. You pick one."),
+        step(3, "Sign and turn in your form", "We fill it in, then show you where to sign and where it goes.")),
+      h("h2", {}, "What it can help with"),
+      h("ul", { class: "plain" }, item("Social Security and Medicare", "Retirement, disability, SSI and Medicare costs"),
+        item("State services", "Apple Health, care at home, food and disability services"),
+        item("Help from the Masons", "Emergency help and case managers, for Masons and their families"),
+        item("Veterans' benefits", "VA pension and health care")),
+      h("h2", {}, "Good to know"),
+      h("ul", { class: "tight" }, h("li", {}, "You don't need to be a Mason to use it."), h("li", {}, "Your answers stay on this phone. We don't see them."), h("li", {}, "This isn't a government website. Each agency makes its own decision.")),
+      back ? null : [btn("Start", begin, "primary"), btn("Open a saved copy", scrImport, "ghost")],
+      !back && !standalone() && !inFrame() ? installHint() : null);
+    frame("Find the help you may qualify for", body, { full: true, art: svg(HOUSE), back, hero: h("div", { class: "startbody" },
       note ? h("p", { class: "note", role: "status" }, note) : null,
-      h("p", {}, "Answer a few plain questions. We'll show what may fit and fill in the form for you to sign."),
-      h("p", { class: "quiet" }, "Your answers stay on this phone."),
-      h("div", { class: "actions" }, btn("Start", begin, "primary"), btn("See an example first", scrSamples, "ghost"), btn("Open a saved copy", scrImport, "ghost"))) });
+      h("p", {}, "Benefits Helper guides you through Social Security, state and Masonic services, and fills in the forms for you."),
+      h("p", { class: "quiet" }, HELPING),
+      back ? null : h("div", { class: "actions" }, btn("Start", begin, "primary"), btn("See an example first", scrSamples, "ghost"))) });
   }
 
   /** Start answering right away. Nothing is saved until the person sets up their four words. */
@@ -466,9 +486,9 @@
   }
 
   // ------------------------------------------------------------------ the questions
-  const MASON_Q = { id: "@mason", kind: "choice", text: "Are you a Mason?", help: "If you're helping someone, answer for them.", fields: ["_app.mason"], options: [["no", "No"], ["yes", "Yes"], ["what", "What is a Mason?"]] };
+  const MASON_Q = { id: "@mason", kind: "choice", text: "Are you a Mason?", help: "", fields: ["_app.mason"], options: [["no", "No"], ["yes", "Yes"], ["what", "What is a Mason?"]] };
   const FAMILY_Q = { id: "start.masonic", kind: "choice", text: "Is anyone in your family a Mason?", help: "Families of Masons can sometimes get extra help.", fields: ["start.masonic"],
-    options: [["spouse", "Yes, my husband or wife"], ["widow", "Yes, my late husband or wife was"], ["family", "Yes, another family member"], ["none", "No, or I'm not sure"]] };
+    options: [["spouse", "Yes, my husband"], ["widow", "Yes, my late husband was"], ["family", "Yes, my father or another relative"], ["none", "No, or I'm not sure"]] };
 
   function steps() {
     const st = S.st, a = S.doc._app, seq = [];
@@ -507,7 +527,7 @@
   /** "What is a Mason?" Nothing here is sent anywhere: the person decides whether to call. */
   function scrAbout(inFlow) {
     frame("What is a Mason?", h("div", {},
-      h("p", {}, "A Mason is a member of the Freemasons, a brotherhood of men that is hundreds of years old. They meet in local groups called lodges, look out for one another, and give to charity."),
+      h("p", {}, "A Mason is a member of the Freemasons, a brotherhood that is hundreds of years old. In the Grand Lodge of Washington, Free and Accepted Masons, all members are men. They meet in local groups called lodges, look out for one another, and give to charity."),
       h("p", {}, "We ask because Masons and their families can sometimes get extra help."),
       h("p", { class: "note" }, "You don't need to be a Mason to use this app. Your answer never changes what you can get from the state or Social Security."),
       card(h("h2", {}, "Want to know more?"),
@@ -633,9 +653,12 @@
     return "";
   }
 
+  /** The reminder for helpers sits above these questions, not under them. */
+  const HELPING = "If you're helping someone, answer for them.", LEAD = { "@mason": HELPING, "start.helper": HELPING };
+
   async function scrQuestion(s) {
     if (!s || !s.q) return goStep(s || { id: "@results" });
-    const q = s.q, a = S.doc._app;
+    const lead = LEAD[s.q.id], q = lead ? { ...s.q, help: "" } : s.q, a = S.doc._app;
     a.pos = s.id;
     const seq = steps(), inPart = seq.filter((x) => x.part === s.part && x.q);
     const n = inPart.findIndex((x) => x.id === s.id) + 1;
@@ -659,13 +682,13 @@
       if (!t || (dir < 0 && t.id === "@results")) return S.st && dir < 0 && s.part === "starter" && !S.key ? leaveStart() : scrHome();
       goStep(t);
     };
-    const speak = h("button", { type: "button", class: "link", on: { click: () => say([q.text, q.help, ...(q.options || []).map((o) => o[1])].filter(Boolean).join(". ")) } }, svg(SPEAK), "Read aloud");
+    const speak = h("button", { type: "button", class: "link", on: { click: () => say([lead, q.text, q.help, ...(q.options || []).map((o) => o[1])].filter(Boolean).join(". ")) } }, svg(SPEAK), "Read aloud");
     const g = s.part === "goal" && goalRes();
     frame(q.text, h("form", { class: "q", on: { submit: (e) => { e.preventDefault(); move(1); } } },
       q.help ? h("p", { class: "help", id: "q-" + q.id.replace(/\W/g, "_") + "-help" }, q.help) : null,
       inp.el, err,
       h("div", { class: "actions" }, h("button", { class: "btn primary", type: "submit" }, "Next"), btn("Save and stop", () => move("stop"), "ghost"))),
-    { back: () => move(-1), right: speak, step: (g ? plain(g).title + ", question " : "Question ") + `${n} of ${inPart.length}`, flush });
+    { back: () => move(-1), right: speak, step: (g ? plain(g).title + ", question " : "Question ") + `${n} of ${inPart.length}`, lead, flush });
   }
   async function leaveStart() {
     if (Object.keys(recordOnly()).length && !(await confirmBox("Go back to the start? Your answers so far won't be saved."))) return goStep(steps()[0]);
@@ -1034,7 +1057,7 @@
       body.append(card(h("label", { for: "fname" }, "Name of this file"), h("p", { class: "muted" }, "It shows before the file is unlocked, so don't use a full name."), name,
         btn("Change the name", async () => { const v = name.value.trim(); if (!v) return; S.file.label = S.file.row.label = v; await Store.put(S.file.row); announce("Name changed."); scrSettings(); })));
     } else if (!S.doc._app.sample) body.append(card(h("h2", {}, "Backup"), h("p", {}, "Your answers aren't saved yet."), btn("Save my answers", () => scrKeep(() => scrSettings(), () => scrSettings()), "primary")));
-    body.append(row("My first answers", "Look them over or change them", () => { S.doc._app.starterDone = false; S.review = true; refresh().then(() => goStep(steps()[0])); }), row("What is a Mason?", "And how to reach a lodge", () => scrAbout(false)));
+    body.append(row("My first answers", "Look them over or change them", () => { S.doc._app.starterDone = false; S.review = true; refresh().then(() => goStep(steps()[0])); }), row("About this app", "What it does and how it works", () => scrWelcome(null, () => scrSettings())), row("What is a Mason?", "And how to reach a lodge", () => scrAbout(false)));
     body.append(h("p", { class: "muted small" }, "Not built yet: Face ID, automatic cloud backup and phone notifications."));
     if (S.key) body.append(btn("Remove this file from this phone", async () => {
       if (!(await confirmBox(`Remove “${S.file.label}” from this phone? Without a saved copy, it can't be brought back.`))) return;
