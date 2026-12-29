@@ -165,7 +165,7 @@
     clearTimeout(S.idleTimer);
     S.idleTimer = setTimeout(() => lockNow(S.key ? "Locked after 10 minutes without use. Your answers are saved." : "Closed after 10 minutes without use. Nothing was saved."), IDLE_MS);
   }
-  const unsaved = () => !!(S.doc && !S.key && !S.doc._app.sample && Object.keys(recordOnly()).length);
+  const unsaved = () => !!(S.doc && !S.key && !S.doc._app.sample && (S.doc._app.mason || Object.keys(recordOnly()).length));
   addEventListener("beforeunload", (e) => { if (unsaved()) e.preventDefault(); });
   ["pointerdown", "keydown", "input"].forEach((ev) => addEventListener(ev, poke, true));
 
@@ -393,7 +393,23 @@
         catch (x) { err.textContent = kind === "recovery" ? "That code didn't open the file. Check each letter and number." : "Those words didn't open the file. Check the spelling, and put a space between words."; go.disabled = false; go.textContent = "Open"; }
       } } }, lab, inp, show, err, go),
       swap,
-      h("span")), { back: () => scrStart() });
+      btn("I lost my words and my code", () => scrForgot(f), "ghost")), { back: () => scrStart() });
+  }
+
+  /** No words and no code: the file can't be opened, so offer a clean start. Works while it's locked. */
+  function scrForgot(f) {
+    const ok = h("input", { type: "checkbox", id: "sure", on: { change: () => { err.textContent = ""; } } }), err = h("p", { class: "err", role: "alert" });
+    frame("Delete this file?", h("div", {},
+      h("p", {}, "Without the four words or the backup code, nobody can open this file. You can delete it and start fresh."),
+      h("p", { class: "note" }, "First, check your important papers for the words or the code. If a helper has their own words, those open it too."),
+      h("p", {}, "Deleting removes its answers, papers and forms from this phone. It can't be undone."),
+      h("label", { class: "check" }, ok, " I understand it will be gone for good"), err,
+      btn("Delete this file", async () => {
+        if (!ok.checked) { err.textContent = "Tick the box above first."; ok.focus(); return; }
+        await Store.removeAll(f.id + "/"); await Store.remove(f.id);
+        scrStart("The file was deleted from this phone.");
+      }, "danger"),
+      btn("Keep it", () => scrUnlock(f), "ghost")), { back: () => scrUnlock(f), hero: h("p", {}, f.label) });
   }
 
   // ------------------------------------------------------------------ home
