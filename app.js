@@ -73,7 +73,7 @@
     file: null,      // { id, label, row }
     key: null,       // CryptoKey for the open file (kept in memory only while unlocked)
     doc: null,       // the open file: the person's answers plus _app (progress, papers list, forms list)
-    goalQs: [], goalLost: null, flush: null, mem: new Map(), declined: false, review: false, saving: null, savedAt: null, idleTimer: null, installEvt: null, changes: null, samples: null,
+    goalQs: [], bill: null, goalLost: null, flush: null, mem: new Map(), declined: false, review: false, saving: null, savedAt: null, idleTimer: null, installEvt: null, changes: null, samples: null,
   };
   const IDLE_MS = 10 * 60 * 1000;
 
@@ -84,7 +84,7 @@
     await Engine.readyP;
     S.cat = JSON.parse(JSON.stringify(await Engine.call("catalog")).replaceAll(`${HELPER.name}`, HELPER.name));
     const all = [...S.cat.starter, ...S.cat.contact.questions, ...S.cat.modules.flatMap((m) => m.questions), ...S.cat.details.questions];
-    for (const q of all) if (!S.qById[q.id]) S.qById[q.id] = q;
+    for (const q of [...all, ...Bills.QUESTIONS]) if (!S.qById[q.id]) S.qById[q.id] = q;
   }
 
   function recordOnly() {
@@ -99,6 +99,7 @@
     S.st = await Engine.call("state", rec);
     const a = S.doc._app;
     if (a.goal && !S.st.results.some((r) => r.key === a.goal)) { S.goalLost = a.goal; a.goal = null; }
+    if (S.bill) setBillQs();
     S.goalQs = a.goal ? await Engine.call("program", rec, a.goal) : [];
   }
 
@@ -286,6 +287,7 @@
       h("h2", {}, "What it can help with"),
       h("ul", { class: "plain" }, item("Social Security and Medicare", "Retirement, disability, SSI and Medicare costs"),
         item("State services", "Apple Health, care at home, food and disability services"),
+        item("Everyday bills", "Food, medicine, power, phone and property tax"),
         item("Help from the Masons", "Emergency help and case managers, for Masons and their families"),
         item("Veterans' benefits", "VA pension and health care")),
       h("h2", {}, "Good to know"),
@@ -301,7 +303,7 @@
 
   /** Start answering right away. Nothing is saved until the person sets up their four words. */
   function begin() {
-    S.key = null; S.file = null; S.mem.clear(); S.declined = false;
+    S.key = null; S.file = null; S.mem.clear(); S.declined = false; S.bill = null;
     S.doc = newDoc({}); poke();
     withEngine("Getting ready", async () => { await refresh(); goStep(steps()[0]); });
   }
@@ -452,7 +454,7 @@
   const stop = (done, t, sub) => h("li", { class: done ? "stop done" : "stop" }, h("span", { class: "dot" }, done ? svg(DOT) : null), h("span", {}, h("strong", {}, t), h("span", { class: "sub" }, sub)));
 
   async function scrHome(note) {
-    S.review = false;
+    S.review = false; S.bill = null;
     await withEngine("Getting ready", async () => {
       await refresh();
       if (!S.changes) { try { S.changes = await loadJson("data/changes.json"); } catch (e) { S.changes = { items: [] }; } }
@@ -491,6 +493,7 @@
       const soon = a.sample ? [] : dueItems().filter((d) => d.when - today() <= 60 * 864e5 && !(d.copy && !S.key)), ch = changeMatches();
       const bits = [soon.length ? `${soon.length} coming up` : "", ch.length ? `${ch.length} rule change${ch.length > 1 ? "s" : ""}` : ""].filter(Boolean).join(", ");
       if (!left.length) body.append(row("Help that may fit", `${S.st.results.length} programs found`, () => scrResults()));
+      if (!left.length) body.append(row("Help with everyday bills", "Food, medicine, power, phone", () => scrBills()));
       if (a.forms.length) body.append(row("My forms", `${a.forms.filter((f) => f.name !== SUMMARY).length} filled in`, () => scrAllForms()));
       body.append(row("My papers", a.papers.length ? `${a.papers.length} saved` : "Letters, cards and bills", () => scrPapers(false)));
       if (!left.length) body.append(row("Dates to remember", bits || "Nothing due soon", () => scrReminders()));
@@ -508,6 +511,7 @@
 
   function steps() {
     const st = S.st, a = S.doc._app, seq = [];
+    if (S.bill) return [...S.billQs.filter((id) => S.qById[id]).map((id) => ({ id, part: "bill", q: S.qById[id] })), { id: "@sheet", part: "sheet" }];
     const q = (id, part) => S.qById[id] && seq.push({ id, part, q: S.qById[id] });
     if (!a.starterDone) {
       seq.push({ id: MASON_Q.id, part: "starter", q: MASON_Q });
@@ -535,6 +539,7 @@
 
   async function goStep(s) {
     if (s.id === "@results") return scrResults();
+    if (s.id === "@sheet") return scrSheet(S.bill);
     if (s.id === "@forms") return scrForms(S.doc._app.goal);
     if (s.id === "@about") return scrAbout(true);
     return scrQuestion(s);
@@ -661,6 +666,9 @@
         if (bad) { box.setAttribute("aria-invalid", "true"); box.focus(); return bad; }
       }
     }
+    const v4 = q.id === "bills.ssn4" && getPath(S.doc, "bills.ssn4"), n = q.id === "bills.people" ? getPath(S.doc, "bills.people") : undefined;
+    if (v4 && !/^\d{4}$/.test(v4)) return "Type just the last 4 numbers.";
+    if (n !== undefined && !(Number.isInteger(n) && n >= 1 && n <= 20)) return "Type a number, like 2.";
     const dob = q.id === "applicant.dob" && getPath(S.doc, q.fields[0]);
     return dob && new Date(dob) > today() ? "That date is in the future. Check the year." : "";
   }
@@ -696,6 +704,7 @@
       await refresh();
       if (dir === "stop") return unsaved() ? scrKeep(() => scrHome(S.key ? "Saved. You can pick up here any time." : ""), () => scrQuestion(s)) : scrHome(S.key ? "Saved. You can pick up here any time." : "");
       const t = dir > 0 ? nextStep(s.id) : prevStep(s.id);
+      if (!t && S.bill) return scrBill(S.bill);
       if (!t || (dir < 0 && t.id === "@results")) return S.st && dir < 0 && s.part === "starter" && !S.key ? leaveStart() : scrHome();
       goStep(t);
     };
@@ -706,7 +715,7 @@
       inp.el.querySelector('input[data-kind="date"],input[data-kind="month"]') && q.kind !== "list" ? h("p", { class: "muted small tip" }, "Just type the numbers. The slashes fill in by themselves.") : null,
       inp.el, err,
       h("div", { class: "actions" }, h("button", { class: "btn primary", type: "submit" }, "Next"), btn("Save and stop", () => move("stop"), "ghost"))),
-    { back: () => move(-1), right: speak, step: (g ? plain(g).title + ", question " : "Question ") + `${n} of ${inPart.length}`, lead, flush });
+    { back: () => move(-1), right: speak, step: (g ? plain(g).title + ", question " : S.bill ? Bills.ITEMS[S.bill].title + ", question " : "Question ") + `${n} of ${inPart.length}`, lead, flush });
   }
   async function leaveStart() {
     if (Object.keys(recordOnly()).length && !(await confirmBox("Go back to the start? Your answers so far won't be saved."))) return goStep(steps()[0]);
@@ -724,7 +733,7 @@
   const fits = (r) => ({ likely: "Likely fits.", maybe: "Worth checking.", action: "Do this first." }[r.status] || "");
 
   async function scrResults() {
-    S.review = false;
+    S.review = false; S.bill = null;
     await withEngine("Help that may fit", async () => {
       await refresh();
       const list = ranked(), top = list.slice(0, 3), rest = list.slice(3), used = S.st.results.filter((r) => !list.includes(r));
@@ -747,7 +756,7 @@
     return String(text).split(/((?:1-)?\d{3}-\d{3}-\d{4})/).map((t, i) => i % 2 ? h("a", { href: "tel:" + t.replace(/\D/g, "") }, t) : t);
   }
 
-  async function scrProgram(key) {
+  async function scrProgram(key, from) {
     await refresh();
     const r = S.st.results.find((x) => x.key === key), a = S.doc._app;
     if (!r) return scrResults();
@@ -756,7 +765,7 @@
     const files = r.forms.map((c) => formTitle(c + ".pdf").title);
     const start = () => {
       const go = async () => { a.goal = key; save(); await refresh(); const s = nextStep(null); s.q ? goStep(s) : scrForms(key); };
-      unsaved() && !S.declined ? scrKeep(go, () => scrProgram(key)) : go();
+      unsaved() && !S.declined ? scrKeep(go, () => scrProgram(key, from)) : go();
     };
     const body = h("div", {}, h("h2", {}, "Why it may fit"), h("p", {}, r.reason));
     if (hasForms) {
@@ -768,7 +777,7 @@
     }
     body.append(h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!a.have[key], on: { change: (e) => { if (e.target.checked) a.have[key] = { since: "" }; else delete a.have[key]; save(); } } }), " I already get this"));
     if (hasForms) body.append(h("details", { class: "more" }, h("summary", {}, "Other ways to apply"), h("p", {}, withPhones(r.action)), r.contact ? h("p", {}, withPhones(r.contact)) : null));
-    frame(p.title, body, { back: () => scrResults(), hero: h("p", {}, p.what) });
+    frame(p.title, body, { back: from || (() => scrResults()), hero: h("p", {}, p.what) });
   }
 
   // ------------------------------------------------------------------ forms
@@ -829,6 +838,97 @@
       }
       frame("My forms", body, { back: () => scrHome(), backLabel: "Home" });
     });
+  }
+
+  // ------------------------------------------------------------------ everyday bills
+  const billFacts = () => Bills.facts(S.doc, S.st.screen.age);
+  const FIT = { open: "Open to everyone.", likely: "Likely fits.", maybe: "Worth checking.", over: "Your income may be too high." };
+  function setBillQs() { const f = billFacts(); S.billQs = Bills.ITEMS[S.bill].sheet.ask(f, S.doc); }
+  const ext = (label, url, cls) => h("a", { class: "btn " + (cls || ""), href: url, target: "_blank", rel: "noopener" }, label);
+  const tel = (label, num, cls) => h("a", { class: "btn " + (cls || ""), href: "tel:" + num.replace(/\D/g, "") }, label);
+  const checkedLine = () => h("p", { class: "muted small" }, `Checked ${Bills.CHECKED}. Amounts change, and each program makes its own decision.`);
+
+  async function scrBills() {
+    S.bill = null; S.review = false;
+    await withEngine("Help with everyday bills", async () => {
+      await refresh();
+      const body = h("div", {}, Bills.GROUPS.map(([id, title, sub]) => row(title, sub, () => scrBillGroup(id))),
+        h("p", { class: "note" }, "Need something else, like rent or a ride? Call ", h("a", { href: "tel:211" }, "211"), ". It's free, and they know what's near you."));
+      frame("Help with everyday bills", body, { back: () => scrHome(), backLabel: "Home", hero: h("p", {}, "We'll use the answers you already gave us.") });
+    });
+  }
+
+  async function scrBillGroup(id) {
+    S.bill = null; await refresh();
+    const a = S.doc._app, f = billFacts(), [, title, , keys] = Bills.GROUPS.find((g) => g[0] === id), body = h("div", {});
+    for (const k of keys) {
+      const r = S.st.results.find((x) => x.key === k);
+      if (r) body.append(row(plain(r).title, a.have[k] ? "You get this now." : a.turnedIn[k] ? "Turned in." : fits(r) + " " + plain(r).what, () => scrProgram(k, () => scrBillGroup(id))));
+    }
+    for (const k of Bills.list(id, f)) {
+      const b = Bills.ITEMS[k];
+      body.append(row(b.title, a.have["bill_" + k] ? "You get this now." : a.turnedIn["bill_" + k] ? "Applied." : FIT[b.status(f)[0]] + " " + b.line, () => scrBill(k)));
+    }
+    frame(title, body, { back: () => scrBills() });
+  }
+
+  async function scrBill(key) {
+    S.bill = null; await refresh();
+    const b = Bills.ITEMS[key], a = S.doc._app, f = billFacts(), id = "bill_" + key, [st, why] = b.status(f), body = h("div", {});
+    body.append(h("h2", {}, st === "over" ? "Why it may not fit" : st === "open" ? "Who it's for" : "Why it may fit"), h("p", {}, why || "Your answers suggest this one isn't for you."));
+    if (b.sheet && f.minor) {
+      body.append(h("p", { class: "note" }, "An adult in the home applies for this one. Start a file for that person and we'll get their answers ready."));
+    } else if (b.sheet) {
+      const ids = b.sheet.ask(f, S.doc), n = ids.map((x) => S.qById[x]).filter((q) => q && !isDone(q)).length;
+      const go = async () => { S.bill = key; await refresh(); goStep(nextStep(null)); };
+      body.append(btn(n ? `Answer ${n} question${n > 1 ? "s" : ""}` : "Get my answers ready", () => unsaved() && !S.declined ? scrKeep(go, () => scrBill(key)) : go(), "primary"),
+        h("p", { class: "muted" }, "We put your answers in one place, so you can copy them into the application."));
+    } else {
+      const i = b.info;
+      body.append(...[h("h2", {}, "What to do"), ...i.do.map((t) => h("p", {}, t)), i.call && key !== "heating" ? tel(...i.call, "primary") : null, i.web ? ext(...i.web, i.call && key !== "heating" ? "" : "primary") : null, i.call && key === "heating" ? tel(...i.call) : null].filter(Boolean));
+    }
+    body.append(h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!a.have[id], on: { change: (e) => { if (e.target.checked) a.have[id] = { since: "" }; else delete a.have[id]; save(); } } }), " I already get this"), checkedLine());
+    frame(b.title, body, { back: () => scrBillGroup(b.group), hero: h("p", {}, b.line) });
+  }
+
+  /** The answers one application asks for, in its order, each ready to copy. */
+  async function scrSheet(key) {
+    S.bill = null; await refresh();
+    const b = Bills.ITEMS[key], s = b.sheet, a = S.doc._app, f = billFacts(), id = "bill_" + key;
+    const back = { back: () => scrBill(key) };
+    if (key === "utility" && f.utility !== "pse") {
+      const scl = f.utility === "scl", none = f.utility === "none";
+      return frame(none ? "No bill in your name" : "Ask your utility", h("div", {},
+        none ? h("p", {}, "The discount goes to the person named on the bill. If your landlord pays, ask them about it. You can still ask about help paying for heat.")
+          : scl ? h("p", {}, "Seattle City Light takes 60% off the electric bill for people under its income limit. You apply on its website.")
+            : h("p", {}, "Call the number on your bill and ask: “Do you have a discount for people with low incomes, seniors or people with disabilities?”"),
+        scl ? ext("Open Seattle City Light's page", "https://seattle.gov/city-light/paymentassistance", "primary") : btn("Help paying for heat", () => scrBill("heating"), "primary"),
+        btn("Change my utility", () => { delete a.seen["bills.utility"]; setPath(S.doc, "bills.utility", undefined); S.bill = key; refresh().then(() => goStep(nextStep(null))); }, "ghost")), back);
+    }
+    const rows = s.rows(S.doc, f).map(([l, v, q]) => [l, v === undefined || v === null ? "" : String(v), q]).filter((r) => r[1] || (r[2] && S.qById[r[2]] && !(r[2] === "contact.email" && a.seen[r[2]])));
+    const miss = rows.filter((r) => !r[1]).length, web = typeof s.web === "function" ? s.web(f) : s.web;
+    const fix = (q) => { S.bill = key; refresh().then(() => { if (!S.billQs.includes(q)) S.billQs.push(q); scrQuestion({ id: q, part: "bill", q: S.qById[q] }); }); };
+    const line = ([l, v, q]) => {
+      const pick = q && ["choice", "yesno"].includes((S.qById[q] || {}).kind), c = v && pick ? null : v ? btn("Copy", async () => { if (await copyText(v)) { c.textContent = "Copied"; announce(l + " copied"); setTimeout(() => { c.textContent = "Copy"; }, 2000); } }, "mini", { "aria-label": "Copy " + l }) : btn("Add", () => fix(q), "mini", { "aria-label": "Add " + l });
+      return h("li", {}, h("span", {}, h("span", { class: "sub" }, l), v ? h("strong", {}, v) : h("span", {}, "Not answered")), c);
+    };
+    const li = (n, t, ...kids) => h("li", {}, h("span", { class: "num", "aria-hidden": "true" }, String(n)), h("div", {}, h("strong", {}, t), kids));
+    const body = h("div", {}, h("ol", { class: "todo" },
+      li(1, "Get ready", h("p", {}, s.before)),
+      li(2, "Open the application", ext(...web, "primary"), s.web2 ? ext(...s.web2) : null, s.call ? h("p", { class: "sub" }, "Need help? ", withPhones(s.call[0].replace(/^Call (?:PSE at )?/, "Call "))) : null),
+      li(3, "Copy in your answers", h("p", { class: "sub" }, "Switch back here for each one."))),
+    h("ul", { class: "sheetlist" }, rows.map(line)),
+    h("p", { class: "note" }, s.after),
+    btn(a.turnedIn[id] ? "I haven't applied yet" : "I've applied", () => { if (a.turnedIn[id]) delete a.turnedIn[id]; else a.turnedIn[id] = new Date().toISOString(); save(); scrBillGroup(b.group); }, "primary"),
+    inFrame() ? null : btn("Print my answers", () => printThis(h("div", {}, h("h2", {}, b.title), h("table", {}, rows.map(([l, v]) => h("tr", {}, h("td", {}, l), h("td", {}, v || "________")))))), "ghost"),
+    checkedLine());
+    frame(miss ? `Almost ready: ${miss} left` : "Your answers are ready", body, { ...back, hero: h("p", {}, `${b.title}, for ${s.where}`) });
+  }
+  async function copyText(t) {
+    try { await navigator.clipboard.writeText(t); return true; } catch (e) { /* older phones and previews */ }
+    const x = h("textarea", { style: "position:fixed;top:0;opacity:0" }); x.value = t; document.body.append(x); x.select();
+    let ok = false; try { ok = document.execCommand("copy"); } catch (e) { /* no */ }
+    x.remove(); if (!ok) announce("Couldn't copy. Press and hold the answer to copy it."); return ok;
   }
 
   // ------------------------------------------------------------------ files out: open, save, share
@@ -1119,5 +1219,5 @@
   try { const v = +localStorage.getItem("size"); if (v) setSize(v); } catch (e) { /* none */ }
   Engine.start();
   scrStart();
-  self.__app = { S, Engine, steps, scrHome, scrForms, scrResults, scrProgram, refresh, recordOnly }; // for the automated tests
+  self.__app = { S, Engine, steps, scrHome, scrForms, scrResults, scrProgram, refresh, recordOnly, scrBills, scrBillGroup, scrBill, scrSheet }; // for the automated tests
 }

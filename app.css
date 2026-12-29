@@ -110,3 +110,9 @@ hr{border:0;border-top:1px solid var(--line);margin:1rem 0}
 @media print{body>*{display:none!important}#print{display:block!important;color:#000;font-size:14pt}#print .code{border:2px dashed #000}#print td{padding:4pt 8pt;border-bottom:1px solid #999}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 input[aria-invalid=true]{border-color:var(--bad)}.tip{margin-bottom:.7rem}
+
+/* Everyday bills: answers to copy */
+.sheetlist{list-style:none;margin:0 0 1rem;padding:0}
+.sheetlist li{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.7rem 0;border-top:1px solid var(--line)}
+.sheetlist li>span{flex:1;user-select:text;-webkit-user-select:text}
+.btn.mini{flex:none;width:auto;min-width:6rem;min-height:3rem;margin:0;padding:.3rem 1rem}

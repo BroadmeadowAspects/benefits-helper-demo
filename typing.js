@@ -15,6 +15,7 @@
     if (/(^|[._])(dob|marriage_date|married_date|ended_date|spouse_date_of_death|date)$/.test(f)) return "date";
     if (/(^|\.)(began|ended|last_seen)$/.test(f)) return "month";
     if (/(^|\.)(phone|cell)$/.test(f)) return "phone";
+    if (/(^|\.)ssn4$/.test(f)) return "digits";
     if (/(^|[._])ssn$/.test(f)) return "ssn";
     if (/(^|[._])zip$/.test(f)) return "zip";
     if (/(^|\.)(routing|account)$/.test(f)) return "digits";
