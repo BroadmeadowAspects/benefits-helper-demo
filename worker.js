@@ -47,8 +47,8 @@ function call(fn, ...args) {
   return typeof out === "string" ? JSON.parse(out) : out;
 }
 
-async function fill(recJson, sample) {
-  const need = call("forms_needed", recJson);
+async function fill(recJson, sample, key) {
+  const need = call("forms_needed", recJson, key || null);
   let i = 0;
   for (const path of need) {
     i++;
@@ -61,7 +61,7 @@ async function fill(recJson, sample) {
     } catch (e) { /* reported as skipped by the engine */ }
   }
   progress("Filling in your forms", 90);
-  const res = call("fill", recJson, !!sample);
+  const res = call("fill", recJson, !!sample, key || null);
   const files = [];
   for (const f of res.files) {
     const bytes = py.FS.readFile(res.dir + "/" + f);
@@ -79,7 +79,7 @@ self.onmessage = async (ev) => {
     await ensure();
     let result;
     if (fn === "ping") result = true;
-    else if (fn === "fill") result = await fill(args[0], args[1]);
+    else if (fn === "fill") result = await fill(args[0], args[1], args[2]);
     else result = call(fn, ...(args || []));
     const transfer = fn === "fill" ? result.files.map((f) => f.bytes.buffer) : [];
     self.postMessage({ id, result }, transfer);

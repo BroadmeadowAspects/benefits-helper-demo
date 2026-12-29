@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Benefits Helper</title>
-<meta name="claude:search" content="A phone app demo that asks a short set of plain questions, shows which benefit programs may fit, and fills in the official forms ready to sign. Answers stay locked on the phone. Large text and simple screens, with made-up people to try it.">
-<meta name="theme-color" content="#1d3a8a">
+<title>Benefits Helper: Porch light</title>
+<meta name="claude:search" content="A phone app demo that asks plain questions one at a time, shows which benefit programs may fit, and fills in the official form for the one you pick. Dark blue screens with gold buttons and a step-by-step home page. Answers stay on the phone. Large text, with made-up people to try it.">
+<meta name="theme-color" content="#1c2b66">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Benefits Helper">
 <link rel="manifest" href="manifest.webmanifest">
@@ -14,12 +14,13 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<main id="main" aria-live="off"><h1>Benefits Helper</h1><p>Opening…</p></main>
+<main id="main" aria-live="off"><header class="top"><div class="in"><h1>Benefits Helper</h1><p>Opening…</p></div></header></main>
 <div id="live" class="sr" role="status" aria-live="polite"></div>
 <div id="print" aria-hidden="true"></div>
 <noscript><p>This app needs JavaScript turned on.</p></noscript>
 <script src="vendor/scrypt.js"></script>
 <script src="words.js"></script>
+<script src="plain.js"></script>
 <script src="crypto.js"></script>
 <script src="store.js"></script>
 <script src="app.js"></script>

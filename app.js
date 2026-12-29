@@ -1,4 +1,4 @@
-/* Benefits Helper (demo): the screens.
+/* Benefits Helper, Porch light: the screens.
  * The questions, the screener and the form filling all come from the forms tool (masonic-forms), which runs
  * inside the app (worker.js). This file only shows them, keeps the person's file locked on this device,
  * and handles papers, reminders and copies.
@@ -32,6 +32,7 @@
     dec(s) { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; } };
   const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (x) => x.toString(16).padStart(2, "0")).join("");
   const inFrame = () => { try { return !!(window.claude && typeof window.claude.use === "function") || window.top !== window.self; } catch (e) { return true; } };
+  const HELPER = self.HELPER, MASONS = self.MASONS, PLAIN = self.PLAIN;
   const standalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 
   function announce(msg) { const el = $("#live"); el.textContent = ""; setTimeout(() => { el.textContent = msg; }, 50); }
@@ -72,7 +73,7 @@
     file: null,      // { id, label, row }
     key: null,       // CryptoKey for the open file (kept in memory only while unlocked)
     doc: null,       // the open file: the person's answers plus _app (progress, papers list, forms list)
-    saving: null, savedAt: null, idleTimer: null, installEvt: null, changes: null, samples: null,
+    goalQs: [], goalLost: null, flush: null, mem: new Map(), declined: false, saving: null, savedAt: null, idleTimer: null, installEvt: null, changes: null, samples: null,
   };
   const IDLE_MS = 10 * 60 * 1000;
 
@@ -81,7 +82,7 @@
   async function ensureCatalog() {
     if (S.cat) return;
     await Engine.readyP;
-    S.cat = await Engine.call("catalog");
+    S.cat = JSON.parse(JSON.stringify(await Engine.call("catalog")).replaceAll(`${HELPER.name}`, HELPER.name));
     const all = [...S.cat.starter, ...S.cat.contact.questions, ...S.cat.modules.flatMap((m) => m.questions), ...S.cat.details.questions];
     for (const q of all) if (!S.qById[q.id]) S.qById[q.id] = q;
   }
@@ -94,7 +95,11 @@
 
   async function refresh() {
     await ensureCatalog();
-    S.st = await Engine.call("state", JSON.stringify(recordOnly()));
+    const rec = JSON.stringify(recordOnly());
+    S.st = await Engine.call("state", rec);
+    const a = S.doc._app;
+    if (a.goal && !S.st.results.some((r) => r.key === a.goal)) { S.goalLost = a.goal; a.goal = null; }
+    S.goalQs = a.goal ? await Engine.call("program", rec, a.goal) : [];
   }
 
   // ------------------------------------------------------------------ record get/set
@@ -136,24 +141,32 @@
   function save() { clearTimeout(S.saving); S.saving = setTimeout(() => saveNow().catch((e) => announce("Could not save: " + e.message)), 300); }
 
   async function putBlob(bytes, meta) {
+    if (!S.key) { const m = "mem:" + uid(); S.mem.set(m, bytes); return { ...meta, blob: m, size: bytes.length, added: new Date().toISOString() }; }
     const id = S.file.id + "/" + uid();
     await Store.put({ id, fileId: S.file.id, data: await MRSCrypto.sealBytes(bytes, S.key) });
     return { ...meta, blob: id, size: bytes.length, added: new Date().toISOString() };
   }
-  async function getBlob(id) { const row = await Store.get(id); return MRSCrypto.openBytes(row.data, S.key); }
+  async function getBlob(id) { if (S.mem.has(id)) return S.mem.get(id).slice(); const row = await Store.get(id); return MRSCrypto.openBytes(row.data, S.key); }
+
+  async function dropBlob(id) { if (S.mem.has(id)) S.mem.delete(id); else { try { await Store.remove(id); } catch (e) { /* gone */ } } }
+
+  /** Lock from any screen: keep what's on it first, even if Next wasn't tapped. */
+  async function lockNow(reason) { if (S.flush) { try { S.flush(); } catch (e) { /* nothing to keep */ } } await saveNow(); lock(reason); }
 
   function lock(reason) {
     clearTimeout(S.idleTimer);
     if (S.saving) { clearTimeout(S.saving); S.saving = null; }
-    S.key = null; S.doc = null; S.file = null; S.st = null;
+    S.key = null; S.doc = null; S.file = null; S.st = null; S.flush = null; S.goalQs = []; S.mem.clear(); S.declined = false;
     try { speechSynthesis.cancel(); } catch (e) { /* none */ }
     scrStart(reason);
   }
   function poke() {
-    if (!S.key) return;
+    if (!S.doc) return;
     clearTimeout(S.idleTimer);
-    S.idleTimer = setTimeout(async () => { await saveNow(); lock("Locked after 10 minutes without use."); }, IDLE_MS);
+    S.idleTimer = setTimeout(() => lockNow(S.key ? "Locked after 10 minutes without use. Your answers are saved." : "Closed after 10 minutes without use. Nothing was saved."), IDLE_MS);
   }
+  const unsaved = () => !!(S.doc && !S.key && !S.doc._app.sample && Object.keys(recordOnly()).length);
+  addEventListener("beforeunload", (e) => { if (unsaved()) e.preventDefault(); });
   ["pointerdown", "keydown", "input"].forEach((ev) => addEventListener(ev, poke, true));
 
   async function createFile({ label, pass, recovery, doc }) {
@@ -167,6 +180,7 @@
     S.key = await MRSCrypto.importFileKey(raw);
     S.file = { id, label, row };
     S.doc = doc;
+    for (const f of [...S.doc._app.papers, ...S.doc._app.forms]) if (S.mem.has(f.blob)) { const b = S.mem.get(f.blob); S.mem.delete(f.blob); Object.assign(f, await putBlob(b, {})); }
     await saveNow();
     await Store.askToKeep();
     poke();
@@ -181,7 +195,7 @@
     }
     if (!raw) throw new Error("wrong");
     S.key = await MRSCrypto.importFileKey(raw);
-    S.doc = await MRSCrypto.open(row.data, S.key);
+    S.doc = upgrade(await MRSCrypto.open(row.data, S.key));
     S.file = { id, label: row.label, row };
     poke();
   }
@@ -189,64 +203,91 @@
   function newDoc(record, sample) {
     const d = record ? JSON.parse(JSON.stringify(record)) : {};
     delete d._note;
-    d._app = Object.assign({ pos: null, gates: {}, have: {}, papers: [], forms: [], sample: !!sample, created: new Date().toISOString(), lastCopy: null }, d._app || {});
+    d._app = Object.assign({ pos: null, gates: {}, have: {}, papers: [], forms: [], seen: {}, turnedIn: {}, goal: null, sample: !!sample, created: new Date().toISOString(), lastCopy: null }, d._app || {});
+    return upgrade(d);
+  }
+  /** Files made before this version: fill in what the new screens expect. */
+  function upgrade(d) {
+    const a = d._app; a.seen = a.seen || {}; a.turnedIn = a.turnedIn || {};
+    const m = d.masonic || {}, st = (d.start || {}).masonic;
+    if (!a.mason && (st || m.is_member || m.widow_of_member || m.spouse_of_member)) a.mason = st === "member" || m.is_member ? "yes" : "no";
+    if (!st && (m.widow_of_member || m.spouse_of_member)) { d.start = d.start || {}; d.start.masonic = m.widow_of_member ? "widow" : "spouse"; }
     return d;
   }
 
   // ------------------------------------------------------------------ layout
+  const chev = () => { const t = document.createElement("template"); t.innerHTML = '<svg aria-hidden="true" class="chev" width="11" height="18" viewBox="0 0 12 20"><path d="M2 2 L10 10 L2 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>'; return t.content.firstChild; };
+  const svg = (s) => { const t = document.createElement("template"); t.innerHTML = s; return t.content.firstChild; };
+  const BACK = '<svg aria-hidden="true" width="12" height="20" viewBox="0 0 12 20"><path d="M10 2 L2 10 L10 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const SPEAK = '<svg aria-hidden="true" width="24" height="22" viewBox="0 0 24 22"><path d="M2 8 H6 L12 3 V19 L6 14 H2 Z" fill="currentColor"/><path d="M16 7 C18 9 18 13 16 15 M19 4 C23 8 23 14 19 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+  const row = (title, sub, onclick) => h("button", { type: "button", class: "rowbtn", on: { click: onclick } }, h("span", {}, h("strong", {}, title), sub ? h("span", { class: "sub" }, sub) : null), chev());
+
+  /** One screen. opts: back, backLabel, right (top-right button), step (small line above the title), hero (goes in the dark top), art, wide. */
   function frame(title, body, opts = {}) {
     const m = main();
+    S.flush = opts.flush || null;
     m.replaceChildren();
-    const head = h("header", { class: "bar" },
-      opts.back ? btn("‹ Back", opts.back, "ghost back", { "aria-label": "Back" }) : h("span"),
-      h("span", { class: "who" }, S.file ? S.file.label : ""),
-      S.key ? btn("Lock", () => saveNow().then(() => lock("Your file is locked.")), "ghost") : h("span"));
+    const right = opts.right || (S.key ? h("button", { type: "button", class: "link", on: { click: () => lockNow("Your file is locked.") } }, "Lock")
+      : S.doc && S.doc._app.sample ? h("button", { type: "button", class: "link", on: { click: () => lock() } }, "Leave example") : null);
+    const bar = opts.back || right || opts.hello ? h("div", { class: "bar" },
+      opts.back ? h("button", { type: "button", class: "link back", on: { click: opts.back } }, svg(BACK), opts.backLabel || "Back") : h("span", { class: "hello" }, opts.hello || ""), right) : null;
     const t = h("h1", { tabindex: "-1", id: "title" }, title);
-    const banners = [];
-    if (S.doc && S.doc._app.sample) banners.push(h("p", { class: "banner" }, "Made-up person for the demo. Form file names end in SAMPLE."));
-    if (inFrame() && opts.home) banners.push(h("p", { class: "banner" }, "You're trying the app inside Claude. Here it can't install or work offline. Bradley can send you the app's own address for that."));
-    m.append(head, ...banners, t, body);
+    const inner = opts.sign
+      ? h("div", { class: "in" }, bar, S.doc && S.doc._app.sample ? sampleTag() : self.TEST_NOTE ? h("p", { class: "tag test" }, self.TEST_NOTE) : null, opts.above || null, h("div", { class: "sign" }, h("div", {}, t, opts.hero || null)), opts.below || null)
+      : h("div", { class: "in" }, bar, S.doc && S.doc._app.sample ? sampleTag() : self.TEST_NOTE ? h("p", { class: "tag test" }, self.TEST_NOTE) : null, opts.art || null, opts.step ? h("p", { class: "step" }, opts.step) : null, t, opts.hero || null);
+    m.append(h("header", { class: "top" + (opts.full ? " full" : "") }, inner), h("div", { class: "sheet" }, body));
+    m.classList.toggle("start", !!opts.full);
     t.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }
+  const sampleTag = () => h("p", { class: "tag" }, "Example person, not real");
   const card = (...kids) => h("section", { class: "card" }, ...kids);
 
-  function progressBlock() {
+  function progressBlock(forms) {
     return h("div", { class: "loading" },
       h("p", { id: "engine-step" }, Engine.progress.step || "Getting ready"),
       h("progress", { id: "engine-bar", max: 100, value: Engine.progress.pct || 0, "aria-label": "Getting ready" }),
-      h("p", { class: "muted" }, "The first time takes a little longer. After that the app works with no internet."));
+      forms ? null : h("p", { class: "muted" }, "The first time takes a little longer."));
   }
 
   async function withEngine(title, fn) {
     if (!Engine.ready) {
-      frame(title, progressBlock());
-      try { await Engine.readyP; } catch (e) { return frame("Something went wrong", card(h("p", {}, "The forms engine didn't start: " + e.message), btn("Try again", () => location.reload(), "primary"))); }
+      frame(title, h("div", {}, progressBlock()));
+      try { await Engine.readyP; } catch (e) { return frame("The app didn't finish loading", h("div", {}, h("p", {}, "Check your internet connection, then try again."), h("p", { class: "muted small" }, e.message), btn("Try again", () => location.reload(), "primary"))); }
     }
     return fn();
   }
 
   // ------------------------------------------------------------------ start, set up, unlock
+  const HOUSE = '<svg aria-hidden="true" class="house" viewBox="0 40 390 290"><path d="M42 330 V170 L195 62 L348 170 V330 Z" fill="#2c3f8a"/><path d="M22 184 L195 60 L368 184" fill="none" stroke="#4a5fb3" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><path d="M195 178 L110 330 H280 Z" fill="#ffc24a" opacity="0.22"/><rect x="152" y="206" width="86" height="124" rx="6" fill="#f4e3b8"/><circle cx="222" cy="272" r="5" fill="#1c2b66"/><rect x="72" y="214" width="54" height="58" rx="4" fill="#ffc24a"/><rect x="264" y="214" width="54" height="58" rx="4" fill="#ffc24a"/><path d="M99 214 V272 M72 243 H126 M291 214 V272 M264 243 H318" stroke="#2c3f8a" stroke-width="5"/><path d="M195 150 V162" stroke="#f4e3b8" stroke-width="4"/><circle cx="195" cy="174" r="13" fill="#ffc24a"/></svg>';
+
   async function scrStart(note) {
     const files = await Store.list();
     const body = h("div", {});
-    if (note) body.append(h("p", { class: "note", role: "status" }, note));
     if (files.length) {
-      body.append(h("p", {}, "Choose whose file to open."));
-      for (const f of files) body.append(btn(f.label, () => scrUnlock(f), "big file", { "aria-label": "Open " + f.label }));
-      body.append(h("hr"));
-    } else {
-      body.append(card(h("p", { class: "lead" }, "One set of questions, then the forms you may need, filled in and ready to sign."),
-        h("p", {}, "Everything stays on this phone, locked with words only you know. Nothing is sent anywhere.")));
+      if (note) body.append(h("p", { class: "note", role: "status" }, note));
+      for (const f of files) body.append(row(f.label, "Open", () => scrUnlock(f)));
+      body.append(btn("Start for someone new", begin), btn("See an example", scrSamples, "ghost"), btn("Open a saved copy", scrImport, "ghost"));
+      if (!standalone() && !inFrame()) body.append(installHint());
+      return frame("Welcome back", body, { hero: h("p", {}, "Whose file would you like to open?") });
     }
-    body.append(btn(files.length ? "Start a file for someone else" : "Start my file", () => scrSetup({}), files.length ? "" : "primary"),
-      btn("Try it with a made-up person", scrSamples),
-      btn("Open a locked copy (.mrs)", scrImport, "ghost"));
     if (!standalone() && !inFrame()) body.append(installHint());
-    frame(files.length ? "Welcome back" : "Benefits Helper", body);
+    frame("Find the help you may qualify for", body, { full: true, art: svg(HOUSE), hero: h("div", { class: "startbody" },
+      note ? h("p", { class: "note", role: "status" }, note) : null,
+      h("p", {}, "Answer a few plain questions. We'll show what may fit and fill in the form for you to sign."),
+      h("p", { class: "quiet" }, "Your answers stay on this phone."),
+      h("div", { class: "actions" }, btn("Start", begin, "primary"), btn("See an example first", scrSamples, "ghost"), btn("Open a saved copy", scrImport, "ghost"))) });
+  }
+
+  /** Start answering right away. Nothing is saved until the person sets up their four words. */
+  function begin() {
+    S.key = null; S.file = null; S.mem.clear(); S.declined = false;
+    S.doc = newDoc({}); poke();
+    withEngine("Getting ready", async () => { await refresh(); goStep(steps()[0]); });
   }
 
   function installHint() {
+    if (inFrame()) return null;
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
     if (S.installEvt) return card(h("p", {}, "Put the app on your Home Screen so it opens like any other app."), btn("Add to Home Screen", async () => { S.installEvt.prompt(); S.installEvt = null; }, "primary"));
     return h("details", { class: "card" }, h("summary", {}, "Put the app on your Home Screen"),
@@ -255,56 +296,60 @@
 
   async function scrSamples() {
     S.samples = S.samples || await loadJson("data/samples.json");
-    const body = h("div", {}, h("p", {}, "These people are made up. Pick one to see how the app works with real-looking answers."));
-    for (const s of S.samples) body.append(btn([h("strong", {}, s.label), h("span", { class: "sub" }, s.note)], () => scrSetup({ sample: s }), "big"));
-    frame("Try it with a made-up person", body, { back: () => scrStart() });
+    const body = h("div", {});
+    for (const s of S.samples) body.append(row(s.label, s.note, () => {
+      S.key = null; S.file = null; S.mem.clear(); S.doc = newDoc(s.record, true); S.doc._app.starterDone = true; poke(); scrHome();
+    }));
+    frame("See an example", body, { back: () => scrStart(), hero: h("p", {}, "These people are made up. Pick one to look around. Nothing is saved.") });
   }
 
-  function scrSetup({ sample, imported, importPass }) {
-    const st = { label: sample ? "Demo: " + sample.label.split(",")[0] : "", pass: importPass || MRSCrypto.passphrase(S.words), recovery: MRSCrypto.recoveryCode() };
-    const step1 = () => {
-      const inp = h("input", { id: "label", type: "text", value: st.label, autocomplete: "off", "aria-describedby": "label-help" });
-      frame("Name this file", h("form", { on: { submit: (e) => { e.preventDefault(); st.label = inp.value.trim() || "My file"; importPass ? step4() : step2(); } } },
-        h("label", { for: "label" }, "What should this file be called on this phone?"),
-        h("p", { id: "label-help", class: "muted" }, "For example “My file” or “Dad's file”. This name shows before the file is unlocked, so don't use a full name."),
-        inp, h("button", { class: "btn primary", type: "submit" }, "Next")), { back: () => scrStart() });
-    };
+  /** Offer to save: shown the first time there is something worth keeping. next() runs after either choice. */
+  function scrKeep(next, back) {
+    frame("Save your answers", h("div", {},
+      h("p", {}, "We'll give you four words that lock your answers on this phone. Next time, type them to pick up where you left off."),
+      h("p", { class: "muted" }, "Have a pen and paper ready."),
+      btn("Get my four words", () => scrSetup({ next, back: () => scrKeep(next, back) }), "primary"),
+      btn("Not now", () => { S.declined = true; next(); }, "ghost"),
+      h("p", { class: "muted small" }, "If you pick “Not now” and close the app, you'll have to start over.")), { back, hero: h("p", {}, "So far, nothing is saved.") });
+  }
+
+  function scrSetup({ imported, importPass, next, back }) {
+    const first = !imported && S.doc && getPath(S.doc, "applicant.first");
+    const st = { label: first ? first + "'s file" : "My file", pass: importPass || MRSCrypto.passphrase(S.words), recovery: MRSCrypto.recoveryCode() };
     const step2 = () => {
       const words = h("p", { class: "pass", id: "pass" }, st.pass);
-      frame("Your passphrase", h("div", {},
-        h("p", {}, "These four words open your file. Write them down now, in small letters with spaces, exactly as shown."),
-        words,
-        h("div", { class: "row" }, btn("Read them to me", () => say(st.pass.split(" ").join(", "))), btn("Give me different words", () => { st.pass = MRSCrypto.passphrase(S.words); words.textContent = st.pass; })),
-        h("p", { class: "muted" }, "Bradley never knows these words. If you hand him a locked copy, you type them on his laptop yourself."),
-        btn("I wrote them down", step3, "primary")), { back: step1 });
+      frame("Your four words", h("div", {},
+        h("p", {}, "Write these down now, in small letters. They open your file."), words,
+        h("div", { class: "row" }, btn("Read them to me", () => say(st.pass.split(" ").join(", "))), btn("Different words", () => { st.pass = MRSCrypto.passphrase(S.words); words.textContent = st.pass; })),
+        h("p", { class: "muted" }, `Only you know these words. ${HELPER.name} can't see them.`),
+        btn("I wrote them down", step3, "primary")), { back, step: "Step 1 of 3" });
     };
     const step3 = () => {
-      const inp = h("input", { id: "confirm", type: "text", autocomplete: "off", autocapitalize: "none", spellcheck: false });
-      const err = h("p", { class: "err", role: "alert" });
-      frame("Type the four words", h("form", { on: { submit: (e) => { e.preventDefault(); if (normPass(inp.value) === st.pass) step4(); else err.textContent = "Those words don't match. Check what you wrote down and try again."; } } },
-        h("label", { for: "confirm" }, "Type your four words to check you have them."), inp, err,
-        h("button", { class: "btn primary", type: "submit" }, "Check")), { back: step2 });
+      const inp = h("input", { id: "confirm", type: "text", autocomplete: "off", autocapitalize: "none", spellcheck: false, "aria-describedby": "confirm-err" });
+      const err = h("p", { class: "err", role: "alert", id: "confirm-err" });
+      frame("Type your four words", h("form", { on: { submit: (e) => { e.preventDefault(); if (normPass(inp.value) === st.pass) step4(); else err.textContent = "Those words don't match. Check what you wrote down and try again."; } } },
+        h("label", { for: "confirm" }, "This checks that you wrote them down right."), inp, err,
+        h("button", { class: "btn primary", type: "submit" }, "Next")), { back: step2, step: "Step 2 of 3" });
     };
     const step4 = () => {
-      const ok = h("input", { type: "checkbox", id: "stored" });
-      const go = btn("Make my file", async () => {
-        if (!ok.checked) return announce("Please tick the box once the card is put away.");
+      const ok = h("input", { type: "checkbox", id: "stored", on: { change: () => { err.textContent = ""; } } });
+      const err = h("p", { class: "err", role: "alert" });
+      const go = btn("Save my file", async () => {
+        if (!ok.checked) { err.textContent = "Tick the box above once you've written the code down or printed it."; ok.focus(); return; }
         go.disabled = true; go.textContent = "Locking your file…";
-        let doc = imported ? newDoc(imported.record) : newDoc(sample && sample.record, !!sample);
-        await createFile({ label: st.label, pass: st.pass, recovery: st.recovery, doc });
+        await createFile({ label: st.label, pass: st.pass, recovery: st.recovery, doc: imported ? newDoc(imported.record) : S.doc });
         if (imported) await restoreBlobs(imported.record);
         await saveNow();
-        scrHome("Your file is ready and locked on this phone.");
+        next ? next() : scrHome();
       }, "primary");
-      frame("Your recovery card", h("div", {},
-        h("p", {}, "This code opens your file if you forget the four words. Print it or write it down, and keep it at home with your important papers."),
+      frame("Your backup code", h("div", {},
+        h("p", {}, "This opens your file if you forget the four words. Keep it at home with your important papers."),
         h("p", { class: "code", id: "rcode" }, st.recovery),
-        h("div", { class: "row" }, btn("Print the card", () => printThis(recoveryCard(st))), btn("Read it to me", () => say(st.recovery.split("").join(" ")))),
-        h("p", { class: "warn" }, "If the four words and this card are both lost, nobody can open the file, not even Bradley. Your original papers are still yours, so you would answer the questions again."),
-        h("label", { class: "check" }, ok, " I have the card written down or printed, and put away"),
-        go), { back: importPass ? step1 : step3 });
+        h("div", { class: "row" }, inFrame() ? null : btn("Print it", () => printThis(recoveryCard(st))), btn("Read it to me", () => say(st.recovery.split("").join(" ")))),
+        h("p", { class: "warn" }, `If you lose both the words and this code, nobody can open the file, not even ${HELPER.name}.`),
+        h("label", { class: "check" }, ok, " I wrote it down or printed it"), err, go), { back: imported ? () => scrStart() : step3, step: imported ? null : "Step 3 of 3" });
     };
-    step1();
+    imported ? step4() : step2();
   }
 
   function recoveryCard(st) {
@@ -320,15 +365,15 @@
     const err = h("p", { class: "err", role: "alert" });
     const show = h("label", { class: "check" }, h("input", { type: "checkbox", on: { change: (e) => { inp.type = e.target.checked ? "text" : "password"; } } }), " Show what I type");
     const go = h("button", { class: "btn primary", type: "submit" }, "Open");
-    const swap = btn("Use my recovery card instead", () => { kind = kind === "passphrase" ? "recovery" : "passphrase"; lab.textContent = kind === "recovery" ? "Type the code from your recovery card" : "Type your four words (or a supporter's words)"; swap.textContent = kind === "recovery" ? "Use my four words instead" : "Use my recovery card instead"; inp.value = ""; inp.focus(); }, "ghost");
+    const swap = btn("Use my backup code instead", () => { kind = kind === "passphrase" ? "recovery" : "passphrase"; lab.textContent = kind === "recovery" ? "Type your backup code" : "Type your four words"; swap.textContent = kind === "recovery" ? "Use my four words instead" : "Use my backup code instead"; inp.value = ""; inp.focus(); }, "ghost");
     frame("Open " + f.label, h("div", {},
       h("form", { on: { submit: async (e) => {
         e.preventDefault(); err.textContent = ""; go.disabled = true; go.textContent = "Opening…";
         try { await openFile(f.id, inp.value, kind); Engine.start(); scrHome(); }
-        catch (x) { err.textContent = kind === "recovery" ? "That code didn't open the file. Check each letter and number." : "Those words didn't open the file. Check the spelling and spaces."; go.disabled = false; go.textContent = "Open"; }
+        catch (x) { err.textContent = kind === "recovery" ? "That code didn't open the file. Check each letter and number." : "Those words didn't open the file. Check the spelling, and put a space between words."; go.disabled = false; go.textContent = "Open"; }
       } } }, lab, inp, show, err, go),
       swap,
-      btn("Face ID or fingerprint (after we test it on real phones)", () => {}, "ghost", { disabled: true })), { back: () => scrStart() });
+      h("span")), { back: () => scrStart() });
   }
 
   // ------------------------------------------------------------------ home
@@ -362,56 +407,85 @@
     return S.changes.items.filter((c) => c.programs.some((p) => keys.has(p)));
   }
 
+  const plain = (r) => { const p = PLAIN[r.key]; return p ? { title: p[0], what: p[1] } : { title: r.program, what: "" }; };
+  const goalRes = () => S.st.results.find((r) => r.key === S.doc._app.goal);
+  const isDone = (q) => answered(q) || !!S.doc._app.seen[q.id];
+  const goalForms = (key) => S.doc._app.forms.filter((f) => f.goal === key);
+
+  const DOT = '<svg aria-hidden="true" width="18" height="14" viewBox="0 0 18 14"><path d="M2 7 L7 12 L16 2" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const stop = (done, t, sub) => h("li", { class: done ? "stop done" : "stop" }, h("span", { class: "dot" }, done ? svg(DOT) : null), h("span", {}, h("strong", {}, t), h("span", { class: "sub" }, sub)));
+
   async function scrHome(note) {
     await withEngine("Getting ready", async () => {
       await refresh();
       if (!S.changes) { try { S.changes = await loadJson("data/changes.json"); } catch (e) { S.changes = { items: [] }; } }
-      const seq = steps();
-      const qs = seq.filter((s) => s.q);
-      const done = qs.filter((s) => answered(s.q)).length;
-      const res = S.st.results;
-      const likely = res.filter((r) => r.status === "likely").length;
-      const soon = dueItems().filter((d) => d.when - today() <= 60 * 864e5);
-      const ch = changeMatches();
+      const a = S.doc._app, seq = steps(), starter = seq.filter((s) => s.q && s.part === "starter"), left = a.starterDone ? [] : starter.filter((s) => !isDone(s.q));
+      const g = goalRes(), above = [], below = [];
+      let title, hero;
+      if (left.length) {
+        const n = starter.length - left.length;
+        title = n ? "Finish your first questions" : "Answer a few first questions";
+        hero = [h("p", {}, n ? `${n} of ${starter.length} answered` : `${starter.length} short questions`), btn(n ? "Keep going" : "Start", () => goStep(nextStep(null)), "primary")];
+        below.push(stop(false, "Pick what to apply for", "We show what may fit"), stop(false, "Sign and turn in your form", "We fill it in for you"));
+      } else if (!g) {
+        above.push(stop(true, "Your first answers", "Done"));
+        title = Object.keys(a.turnedIn).length ? "Pick what to do next" : "Pick what to apply for";
+        hero = [h("p", {}, `${S.st.results.length} programs may fit you`), btn("See my matches", () => scrResults(), "primary")];
+        below.push(stop(false, "Sign your form", "We fill it in for you"), stop(false, "Turn it in", "We show you where it goes"));
+      } else {
+        const p = plain(g), qs = seq.filter((s) => s.q && s.part === "goal"), n = qs.filter((s) => isDone(s.q)).length, made = goalForms(g.key);
+        above.push(stop(true, "Your first answers", "Done"));
+        if (!g.forms.length) {
+          title = p.title; hero = [h("p", {}, "No form to fill in. We'll show you how to apply."), btn("How to apply", () => scrProgram(g.key), "primary")];
+        } else if (n < qs.length) {
+          title = p.title; hero = [h("p", {}, `${n} of ${qs.length} questions done`), btn(n ? "Keep going" : "Start", () => goStep(nextStep(null)), "primary")];
+          below.push(stop(false, "Sign your form", "We fill it in for you"), stop(false, "Turn it in", "We show you where it goes"));
+        } else {
+          above.push(stop(true, "Questions for this form", "Done"));
+          title = made.length ? "Sign your form" : "Get your form";
+          hero = [h("p", {}, p.title), btn(made.length ? "See my form" : "Fill in my form", () => scrForms(g.key), "primary")];
+          below.push(stop(false, "Turn it in", "We show you where it goes"));
+        }
+      }
       const body = h("div", {});
-      if (note) body.append(h("p", { class: "note", role: "status" }, note));
-      body.append(card(h("h2", {}, "Your answers"), h("p", {}, `${done} of ${qs.length} questions answered.`),
-        h("progress", { max: qs.length, value: done, "aria-label": "Questions answered" }),
-        btn(done ? "Keep going" : "Start the questions", () => scrQuestion(nextStep(null)), "primary")));
-      body.append(card(h("h2", {}, "What may fit"),
-        h("p", {}, res.length ? `${res.length} programs came up${likely ? `, ${likely} likely` : ""}.` : "Answer the first questions to see what may fit."),
-        res.length ? btn("See what may fit", scrResults) : null));
-      body.append(card(h("h2", {}, "Due in the next 60 days"),
-        soon.length ? h("ul", { class: "plain" }, soon.map((d) => h("li", {}, h("strong", {}, nice(d.when)), " · ", d.what))) : h("p", {}, "Nothing due."),
-        btn("Reminders", scrReminders)));
-      if (ch.length) body.append(card(h("h2", {}, `${ch.length} change${ch.length > 1 ? "s" : ""} may affect you`), h("ul", { class: "plain" }, ch.map((c) => h("li", {}, c.title))), btn("Read about the changes", scrChanges)));
-      body.append(h("div", { class: "grid" },
-        btn("Make my forms", scrForms, "tile"), btn("Add a paper", () => scrPapers(true), "tile"),
-        btn("My papers", () => scrPapers(false), "tile"), btn("Save a copy", scrSave, "tile"),
-        btn("Settings", scrSettings, "tile")));
-      body.append(h("p", { class: "muted", id: "saved" }, "Your file is locked on this phone." + (S.savedAt ? " Saved just now." : "")));
-      if (!standalone() && !inFrame()) body.append(installHint());
-      frame("Home", body, { home: true });
+      if (S.goalLost) { const l = PLAIN[S.goalLost]; S.goalLost = null; body.append(h("p", { class: "note", role: "status" }, `With your new answers, “${l ? l[0] : "that program"}” may not fit any more.`)); }
+      if (note && typeof note === "string") body.append(h("p", { class: "note", role: "status" }, note));
+      if (unsaved()) body.append(row("Save my answers", "Not saved yet", () => scrKeep(() => scrHome("Your answers are saved on this phone."), () => scrHome())));
+      const soon = a.sample ? [] : dueItems().filter((d) => d.when - today() <= 60 * 864e5 && !(d.copy && !S.key)), ch = changeMatches();
+      const bits = [soon.length ? `${soon.length} coming up` : "", ch.length ? `${ch.length} rule change${ch.length > 1 ? "s" : ""}` : ""].filter(Boolean).join(", ");
+      if (!left.length) body.append(row("Help that may fit", `${S.st.results.length} programs found`, () => scrResults()));
+      if (a.forms.length) body.append(row("My forms", `${a.forms.filter((f) => f.name !== SUMMARY).length} filled in`, () => scrAllForms()));
+      body.append(row("My papers", a.papers.length ? `${a.papers.length} saved` : "Letters, cards and bills", () => scrPapers(false)));
+      if (!left.length) body.append(row("Dates to remember", bits || "Nothing due soon", () => scrReminders()));
+      body.append(row("Settings and backup", "Text size, helpers, copies", () => scrSettings()));
+      if (!standalone() && !inFrame() && S.key) body.append(installHint());
+      const first = getPath(S.doc, "applicant.first");
+      frame(title, body, { hello: first ? "Hello, " + first : "Hello", sign: true, hero, above: above.length ? h("ol", { class: "trail" }, above) : null, below: below.length ? h("ol", { class: "trail after" }, below) : null });
     });
   }
 
   // ------------------------------------------------------------------ the questions
+  const MASON_Q = { id: "@mason", kind: "choice", text: "Are you a Mason?", help: "If you're helping someone, answer for them.", fields: ["_app.mason"], options: [["no", "No"], ["yes", "Yes"], ["what", "What is a Mason?"]] };
+  const FAMILY_Q = { id: "start.masonic", kind: "choice", text: "Is anyone in your family a Mason?", help: "Families of Masons can sometimes get extra help.", fields: ["start.masonic"],
+    options: [["spouse", "Yes, my husband or wife"], ["widow", "Yes, my late husband or wife was"], ["family", "Yes, another family member"], ["none", "No, or I'm not sure"]] };
+
   function steps() {
-    const st = S.st, c = S.cat, seq = [];
-    const q = (id, part, title) => S.qById[id] && seq.push({ id, part, title, q: S.qById[id] });
-    st.starter.forEach((id) => q(id, "starter", "Getting started"));
-    st.contact.forEach((id) => q(id, "contact", c.contact.title));
+    const st = S.st, a = S.doc._app, seq = [];
+    const q = (id, part) => S.qById[id] && seq.push({ id, part, q: S.qById[id] });
+    if (!a.starterDone) {
+      seq.push({ id: MASON_Q.id, part: "starter", q: MASON_Q });
+      if (a.mason === "what") seq.push({ id: "@about", part: "starter" });
+      if (a.mason !== "yes") seq.push({ id: FAMILY_Q.id, part: "starter", q: FAMILY_Q });
+      st.starter.filter((id) => id !== "start.masonic").forEach((id) => q(id, "starter"));
+    }
     seq.push({ id: "@results", part: "results" });
-    for (const p of st.parts) p.questions.forEach((id) => q(id, p.id, p.title));
-    seq.push({ id: "@forms", part: "forms" });
+    if (a.goal) { S.goalQs.forEach((id) => q(id, "goal")); seq.push({ id: "@forms", part: "forms" }); }
     return seq;
   }
+  /** null: the first question not answered or passed over yet. Otherwise the one after fromId. */
   function nextStep(fromId) {
     const seq = steps();
-    if (fromId === null) {
-      const first = seq.find((s) => s.q && !answered(s.q));
-      return first || seq.find((s) => s.id === S.doc._app.pos) || seq[0];
-    }
+    if (fromId === null) return seq.find((s) => s.q && !isDone(s.q)) || seq[seq.length - 1];
     const i = seq.findIndex((s) => s.id === fromId);
     return seq[Math.min(i + 1, seq.length - 1)] || seq[0];
   }
@@ -422,9 +496,25 @@
   }
 
   async function goStep(s) {
-    if (s.id === "@results") return scrResults(true);
-    if (s.id === "@forms") return scrForms();
+    if (s.id === "@results") return scrResults();
+    if (s.id === "@forms") return scrForms(S.doc._app.goal);
+    if (s.id === "@about") return scrAbout(true);
     return scrQuestion(s);
+  }
+
+  /** "What is a Mason?" Nothing here is sent anywhere: the person decides whether to call. */
+  function scrAbout(inFlow) {
+    frame("What is a Mason?", h("div", {},
+      h("p", {}, "A Mason is a member of the Freemasons, a brotherhood of men that is hundreds of years old. They meet in local groups called lodges, look out for one another, and give to charity."),
+      h("p", {}, "We ask because Masons and their families can sometimes get extra help."),
+      h("p", { class: "note" }, "You don't need to be a Mason to use this app. Your answer never changes what you can get from the state or Social Security."),
+      card(h("h2", {}, "Want to know more?"),
+        h("p", {}, "Lodges in Washington welcome questions from men who may want to join. You can reach them yourself, any time:"),
+        h("p", {}, h("strong", {}, MASONS.name), h("br"), MASONS.address),
+        h("a", { class: "btn", href: "tel:" + MASONS.phone.replace(/\D/g, "") }, "Call " + MASONS.phone),
+        h("a", { class: "btn ghost", href: MASONS.web, target: "_blank", rel: "noopener" }, "Visit their website"),
+        h("p", { class: "muted small" }, "We don't share your name with them. You can find this page again in Settings.")),
+      inFlow ? btn("Next question", () => goStep(nextStep("@about")), "primary") : null), { back: () => inFlow ? goStep(prevStep("@about")) : scrSettings() });
   }
 
   function readValue(q) {
@@ -513,7 +603,6 @@
       wrap.append(fs);
       rowsBox.hidden = gateCur !== true;
     }
-    if (q.list_title) wrap.append(h("p", { class: "muted" }, q.list_title));
     wrap.append(rowsBox);
     drawRows();
     return { el: wrap, collect: () => {
@@ -523,117 +612,178 @@
     } };
   }
 
+  function realDate(v) {
+    const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(v);
+    if (!m) return false;
+    const d = new Date(+m[3], +m[1] - 1, +m[2]);
+    return d.getMonth() === +m[1] - 1 && d.getDate() === +m[2] && +m[3] >= 1900 && +m[3] <= 2100;
+  }
+  const realMonth = (v) => { const m = /^(\d{1,2})\/(\d{4})$/.exec(v); return !!m && +m[1] >= 1 && +m[1] <= 12 && +m[2] >= 1900 && +m[2] <= 2100; };
+
+  /** What's wrong with the answer on screen, in plain words, or nothing. */
+  function problem(q) {
+    const v = getPath(S.doc, q.fields[0]);
+    if (!v) return "";
+    if (q.kind === "date" && !realDate(v)) return "That date doesn't look right. Write it like 03/14/1951: month, day, year.";
+    if (q.kind === "month" && !realMonth(v)) return "That month doesn't look right. Write it like 07/2027: month, then year.";
+    if (q.id === "applicant.dob" && new Date(v) > today()) return "That date is in the future. Check the year.";
+    if (q.id === "contact.zip" && !/^\d{5}(-\d{4})?$/.test(String(v).trim())) return "A ZIP code has 5 numbers, like 98027.";
+    return "";
+  }
+
   async function scrQuestion(s) {
     if (!s || !s.q) return goStep(s || { id: "@results" });
-    const q = s.q;
-    S.doc._app.pos = s.id;
-    const seq = steps();
-    const inPart = seq.filter((x) => x.part === s.part);
+    const q = s.q, a = S.doc._app;
+    a.pos = s.id;
+    const seq = steps(), inPart = seq.filter((x) => x.part === s.part && x.q);
     const n = inPart.findIndex((x) => x.id === s.id) + 1;
     const inp = inputFor(q);
     const err = h("p", { class: "err", role: "alert" });
-    const move = async (dir) => {
+    const collect = () => {
       inp.collect();
-      if (q.kind === "date") { const v = getPath(S.doc, q.fields[0]); if (v && !/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(v)) { err.textContent = "Please write the date like 03/14/1951."; return; } }
-      if (q.kind === "month") { const v = getPath(S.doc, q.fields[0]); if (v && !/^\d{1,2}\/\d{4}$/.test(v)) { err.textContent = "Please write the month like 07/2027."; return; } }
+      if (q.id === "@mason") {
+        if (a.mason === "yes") setPath(S.doc, "start.masonic", "member");
+        else if (getPath(S.doc, "start.masonic") === "member") { setPath(S.doc, "start.masonic", undefined); if (S.doc.masonic) delete S.doc.masonic.is_member; }
+      }
+    };
+    /** On lock or leaving: keep the answer unless it's a date that can't be right. */
+    const flush = () => { collect(); if (problem(q)) setPath(S.doc, q.fields[0], undefined); };
+    const move = async (dir) => {
+      if (dir > 0) { collect(); const bad = problem(q); if (bad) { err.textContent = bad; const f = inp.el.querySelector("input"); if (f) f.focus(); return; } a.seen[q.id] = true; } else flush();
       save();
       await refresh();
-      if (dir === "home") return scrHome();
+      if (dir === "stop") return unsaved() ? scrKeep(() => scrHome(S.key ? "Saved. You can pick up here any time." : ""), () => scrQuestion(s)) : scrHome(S.key ? "Saved. You can pick up here any time." : "");
       const t = dir > 0 ? nextStep(s.id) : prevStep(s.id);
-      if (!t) return scrHome();
+      if (!t || (dir < 0 && t.id === "@results")) return S.st && dir < 0 && s.part === "starter" && !S.key ? leaveStart() : scrHome();
       goStep(t);
     };
-    const partTitle = s.part === "starter" ? "Getting started" : s.title;
-    frame(q.text, h("form", { on: { submit: (e) => { e.preventDefault(); move(1); } } },
-      h("p", { class: "step" }, `${partTitle} · ${n} of ${inPart.length}`),
+    const speak = h("button", { type: "button", class: "link", on: { click: () => say([q.text, q.help, ...(q.options || []).map((o) => o[1])].filter(Boolean).join(". ")) } }, svg(SPEAK), "Read aloud");
+    const g = s.part === "goal" && goalRes();
+    frame(q.text, h("form", { class: "q", on: { submit: (e) => { e.preventDefault(); move(1); } } },
       q.help ? h("p", { class: "help", id: "q-" + q.id.replace(/\W/g, "_") + "-help" }, q.help) : null,
       inp.el, err,
-      h("div", { class: "row nav" }, btn("Back", () => move(-1)), h("button", { class: "btn primary", type: "submit" }, "Next")),
-      h("div", { class: "row" }, btn("Read this to me", () => say([q.text, q.help, ...(q.options || []).map((o) => o[1])].filter(Boolean).join(". ")), "ghost"),
-        btn("Save and go home", () => move("home"), "ghost"))), { back: () => move("home") });
+      h("div", { class: "actions" }, h("button", { class: "btn primary", type: "submit" }, "Next"), btn("Save and stop", () => move("stop"), "ghost"))),
+    { back: () => move(-1), right: speak, step: (g ? plain(g).title + ", question " : "Question ") + `${n} of ${inPart.length}`, flush });
+  }
+  async function leaveStart() {
+    if (Object.keys(recordOnly()).length && !(await confirmBox("Go back to the start? Your answers so far won't be saved."))) return goStep(steps()[0]);
+    lock();
   }
 
   // ------------------------------------------------------------------ results
-  async function scrResults(inFlow) {
-    await withEngine("What may fit", async () => {
+  const ORDER = ["ss_appeal", "gl_relief", "msp", "copes", "cfc", "ss_retirement", "medicare_b", "hwd", "ssi", "dda_eligibility", "ssdi", "dac", "ss_survivor", "apple_health_abd", "magi_adult", "basic_food"];
+  function ranked() {
+    const a = S.doc._app;
+    const w = (r) => r.key === "consent" ? 9 : r.key === "legal" ? 8 : r.status === "action" ? 0 : r.key === "gl_relief" ? 1 : r.status === "likely" ? (r.forms.length ? 2 : 3) : r.status === "maybe" ? (r.forms.length ? 4 : 5) : 6;
+    const o = (r) => { const i = ORDER.indexOf(r.key); return i < 0 ? 99 : i; };
+    return S.st.results.filter((r) => !a.have[r.key] && !a.turnedIn[r.key]).sort((x, y) => w(x) - w(y) || o(x) - o(y));
+  }
+  const fits = (r) => ({ likely: "Likely fits.", maybe: "Worth checking.", action: "Do this first." }[r.status] || "");
+
+  async function scrResults() {
+    await withEngine("Help that may fit", async () => {
       await refresh();
-      const st = S.st, words = S.cat.status_words;
+      const list = ranked(), top = list.slice(0, 3), rest = list.slice(3), used = S.st.results.filter((r) => !list.includes(r));
       const body = h("div", {});
-      if (st.screen.estimated) body.append(h("p", { class: "note" }, "This is from your first answers, using money ranges. It firms up as you answer the next parts."));
-      if (st.paths.length) body.append(h("p", {}, "Your paths: ", st.paths.map((p) => h("span", { class: "chip" }, S.cat.paths[p].title))));
-      const order = ["action", "likely", "maybe", "soon", "setup"];
-      const res = [...st.results].sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
-      for (const r of res) {
-        const have = S.doc._app.have[r.key];
-        body.append(h("section", { class: "card result s-" + r.status },
-          h("p", { class: "status" }, words[r.status] || r.status),
-          h("h2", {}, r.program),
-          h("p", {}, r.reason),
-          h("p", {}, h("strong", {}, "Next step: "), r.action),
-          r.contact ? h("p", { class: "muted" }, r.contact) : null,
-          h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!have, on: { change: (e) => { if (e.target.checked) S.doc._app.have[r.key] = { since: "" }; else delete S.doc._app.have[r.key]; save(); } } }), " I get this now")));
-      }
-      if (!res.length) body.append(h("p", {}, "Nothing has come up yet. Answer the first questions and come back."));
-      body.append(h("p", { class: "muted small" }, st.screen.limits_note));
-      if (inFlow === true) {
-        const parts = st.parts;
-        body.append(card(h("h2", {}, parts.length ? "Next: a few more questions" : "Next: your forms"),
-          parts.length ? h("p", {}, `Only the parts that fit you: ${parts.map((p) => p.title).join(", ")}.`) : null,
-          btn("Keep going", () => goStep(nextStep("@results")), "primary")));
-      } else body.append(btn("Make my forms", scrForms, "primary"));
-      frame("What may fit", body, { back: () => scrHome() });
+      if (!list.length) body.append(h("p", {}, "Nothing new has come up. If your income, health or home changes, answer the questions again."));
+      top.forEach((r, i) => {
+        const p = plain(r), urgent = r.status === "action" || r.key === "gl_relief";
+        if (i === 0) body.append(h("section", { class: "lamp" }, h("h2", {}, p.title), h("p", {}, urgent ? "Do this first. " + (r.key === "gl_relief" ? "You told us something is urgent." : p.what) : fits(r) + " " + p.what), btn("Choose this", () => scrProgram(r.key), "primary", { "aria-label": "Choose " + p.title })));
+        else body.append(row(p.title, fits(r) + " " + p.what, () => scrProgram(r.key)));
+      });
+      if (rest.length) body.append(h("details", { class: "more" }, h("summary", {}, `See ${rest.length} more`), rest.map((r) => row(plain(r).title, [r.key === "legal" ? "" : fits(r), plain(r).what].join(" ").trim(), () => scrProgram(r.key)))));
+      if (used.length) body.append(h("details", { class: "more" }, h("summary", {}, `Already have or turned in (${used.length})`), used.map((r) => row(plain(r).title, S.doc._app.have[r.key] ? "You get this now" : "Turned in", () => scrProgram(r.key)))));
+      body.append(h("p", { class: "muted small" }, "These are good guesses, not decisions. The agency decides."));
+      frame(top.length > 1 ? `Start with ${top.length === 3 ? "one of these three" : "one of these"}` : "Help that may fit", body, { back: () => scrHome(), backLabel: "Home", hero: h("p", {}, "Pick one. We'll ask only what it needs.") });
     });
   }
 
+  /** Phone numbers in the forms tool's text become links that call. */
+  function withPhones(text) {
+    return String(text).split(/((?:1-)?\d{3}-\d{3}-\d{4})/).map((t, i) => i % 2 ? h("a", { href: "tel:" + t.replace(/\D/g, "") }, t) : t);
+  }
+
+  async function scrProgram(key) {
+    await refresh();
+    const r = S.st.results.find((x) => x.key === key), a = S.doc._app;
+    if (!r) return scrResults();
+    const p = plain(r), hasForms = r.forms.length > 0, ids = hasForms ? await Engine.call("program", JSON.stringify(recordOnly()), key) : [];
+    const n = ids.map((id) => S.qById[id]).filter((q) => q && !isDone(q)).length;
+    const files = r.forms.map((c) => formTitle(c + ".pdf").title);
+    const start = () => {
+      const go = async () => { a.goal = key; save(); await refresh(); const s = nextStep(null); s.q ? goStep(s) : scrForms(key); };
+      unsaved() && !S.declined ? scrKeep(go, () => scrProgram(key)) : go();
+    };
+    const body = h("div", {}, h("h2", {}, "Why it may fit"), h("p", {}, r.reason));
+    if (hasForms) {
+      body.append(h("h2", {}, "What we'll fill in"), h("ul", { class: "tight" }, files.map((t) => h("li", {}, t))),
+        btn(n ? `Answer ${n} question${n > 1 ? "s" : ""}` : "Fill in my form", start, "primary"));
+    } else {
+      body.append(h("h2", {}, "How to apply"), h("p", {}, withPhones(r.action)), r.contact ? h("p", { class: "contact" }, withPhones(r.contact)) : null,
+        btn(a.turnedIn[key] ? "I haven't done this yet" : "I've done this", () => { if (a.turnedIn[key]) delete a.turnedIn[key]; else a.turnedIn[key] = new Date().toISOString(); if (a.goal === key) a.goal = null; save(); scrResults(); }, "primary"));
+    }
+    body.append(h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!a.have[key], on: { change: (e) => { if (e.target.checked) a.have[key] = { since: "" }; else delete a.have[key]; save(); } } }), " I already get this"));
+    if (hasForms) body.append(h("details", { class: "more" }, h("summary", {}, "Other ways to apply"), h("p", {}, withPhones(r.action)), r.contact ? h("p", {}, withPhones(r.contact)) : null));
+    frame(p.title, body, { back: () => scrResults(), hero: h("p", {}, p.what) });
+  }
+
   // ------------------------------------------------------------------ forms
+  const SUMMARY = "00_Start_Here.pdf";
   function formTitle(name) {
     const code = name.replace(/(_SAMPLE)?\.pdf$/, "");
-    if (code === "00_Start_Here") return { code, title: "Start here: what may fit, and what to do with each form" };
+    if (name === SUMMARY) return { code: "", title: "Summary to keep" };
     const f = S.cat.forms[code] || S.cat.generated[code] || {};
     return { code, title: f.title || code, submit: f.submit, signers: f.signers, agency: f.agency };
   }
 
-  async function scrForms() {
-    await withEngine("Your forms", async () => {
+  async function makeForms(key) {
+    const a = S.doc._app, res = await Engine.call("fill", JSON.stringify(recordOnly()), a.sample, key);
+    for (const f of a.forms.filter((x) => x.goal === key)) await dropBlob(f.blob);
+    const list = [];
+    for (const f of res.files) list.push(await putBlob(new Uint8Array(f.bytes), { name: f.name, kind: "form", goal: key }));
+    list.sort((x, y) => (x.name === SUMMARY) - (y.name === SUMMARY) || x.name.localeCompare(y.name));
+    a.forms = [...a.forms.filter((x) => x.goal !== key), ...list];
+    a.formsMade = new Date().toISOString(); a.madeFrom = a.madeFrom || {}; a.madeFrom[key] = JSON.stringify(recordOnly()).length;
+    a.skipped = res.skipped;
+    await saveNow();
+  }
+
+  async function scrForms(key) {
+    if (!key) return scrAllForms();
+    await withEngine("Your form", async () => {
       await refresh();
-      const body = h("div", {});
-      const made = S.doc._app.forms;
-      const status = h("div", { role: "status" });
-      const make = btn(made.length ? "Make them again with my latest answers" : "Make my forms", async () => {
-        make.disabled = true;
-        status.replaceChildren(progressBlock());
-        try {
-          const res = await Engine.call("fill", JSON.stringify(recordOnly()), S.doc._app.sample);
-          for (const f of S.doc._app.forms) { try { await Store.remove(f.blob); } catch (e) { /* gone */ } }
-          const list = [];
-          for (const f of res.files) list.push(await putBlob(new Uint8Array(f.bytes), { name: f.name, kind: "form" }));
-          list.sort((a, b) => a.name.localeCompare(b.name));
-          S.doc._app.forms = list;
-          S.doc._app.formsMade = new Date().toISOString();
-          S.doc._app.skipped = res.skipped;
-          await saveNow();
-          scrForms();
-        } catch (e) {
-          status.replaceChildren(h("p", { class: "err" }, "The forms couldn't be made: " + e.message));
-          make.disabled = false;
+      const a = S.doc._app, r = S.st.results.find((x) => x.key === key);
+      if (r && !goalForms(key).length) {
+        frame("Filling in your form", h("div", {}, progressBlock(true)));
+        try { await makeForms(key); } catch (e) {
+          return frame("The form couldn't be made", h("div", {}, h("p", {}, "Your answers are fine. Try again, and if it still doesn't work, tell " + HELPER.name + "."), h("p", { class: "muted small" }, String(e.message).slice(-200)), btn("Try again", () => scrForms(key), "primary")), { back: () => scrHome(), backLabel: "Home" });
         }
-      }, made.length ? "" : "primary");
-      if (!made.length) {
-        const n = new Set(S.st.results.flatMap((r) => r.forms)).size;
-        body.append(card(h("p", {}, n ? `About ${n} forms fit your answers so far. The app fills in what it knows and leaves every signature line blank for you.` : "No forms fit your answers yet."),
-          h("p", { class: "muted" }, "Answer more questions first and the forms come out more complete."), make, status));
-      } else {
-        body.append(h("p", {}, `Made ${nice(new Date(S.doc._app.formsMade))}. Signature and date lines are left blank: you sign them yourself.`));
-        for (const f of made) {
-          const t = formTitle(f.name);
-          body.append(h("section", { class: "card" }, h("h2", {}, t.title), h("p", { class: "muted" }, t.code + (t.agency ? " · " + t.agency : "")),
-            t.submit ? h("p", {}, h("strong", {}, "How to send it: "), t.submit) : null,
-            h("div", { class: "row" }, btn("Open", () => openBlob(f), "primary"), btn("Save or share", () => saveBlob(f)))));
-        }
-        if ((S.doc._app.skipped || []).length) body.append(h("details", { class: "card" }, h("summary", {}, "Forms not made"), h("ul", {}, S.doc._app.skipped.map((s) => h("li", {}, s)))));
-        body.append(make, status);
       }
-      frame("Your forms", body, { back: () => scrHome() });
+      const list = goalForms(key), main1 = list.filter((f) => f.name !== SUMMARY), sum = list.find((f) => f.name === SUMMARY), many = main1.length > 1;
+      const signed = main1.map((f) => formTitle(f.name)).filter((t) => t.signers);
+      const li = (n, t, ...kids) => h("li", {}, h("span", { class: "num", "aria-hidden": "true" }, String(n)), h("div", {}, h("strong", {}, t), kids));
+      const body = h("div", {}, h("ol", { class: "todo" },
+        li(1, "Read it over", main1.map((f) => h("div", { class: "file" }, many ? h("p", {}, formTitle(f.name).title) : null, h("div", { class: "row" }, btn("Open", () => openBlob(f), "primary", { "aria-label": "Open " + formTitle(f.name).title }), btn("Print or share", () => saveBlob(f), "", { "aria-label": "Print or share " + formTitle(f.name).title }))))),
+        signed.length ? li(2, "Sign it", h("p", {}, "We left every signature and date blank."), signed.map((t) => h("p", { class: "sub" }, many ? t.title + ": " : "Who signs: ", t.signers))) : null,
+        li(signed.length ? 3 : 2, "Turn it in", main1.map((f) => formTitle(f.name)).filter((t) => t.submit).map((t) => h("p", { class: "sub" }, many ? h("strong", {}, t.title + ": ") : null, withPhones(t.submit))))),
+      btn("I've turned it in", () => { a.turnedIn[key] = new Date().toISOString(); if (a.goal === key) a.goal = null; save(); scrHome("Well done. That one is turned in."); }, "primary"),
+      btn("Update it with my latest answers", async () => { for (const f of goalForms(key)) await dropBlob(f.blob); a.forms = a.forms.filter((f) => f.goal !== key); scrForms(key); }, "ghost"),
+      sum ? btn("Open a summary to keep", () => openBlob(sum), "ghost") : null,
+      (a.skipped || []).length ? h("details", { class: "more" }, h("summary", {}, "Forms not made"), h("ul", {}, a.skipped.map((s) => h("li", {}, s)))) : null);
+      frame(many ? "Your forms are filled in" : "Your form is filled in", body, { back: () => scrHome(), backLabel: "Home", hero: h("p", {}, r ? plain(r).title : (PLAIN[key] || ["Your form"])[0]) });
+    });
+  }
+
+  async function scrAllForms() {
+    await withEngine("My forms", async () => {
+      await refresh();
+      const a = S.doc._app, keys = [...new Set(a.forms.map((f) => f.goal))], body = h("div", {});
+      if (!keys.length) body.append(h("p", {}, "No forms yet. Pick a program and we'll fill in the form for you."), btn("See my matches", () => scrResults(), "primary"));
+      for (const k of keys) {
+        const n = goalForms(k).filter((f) => f.name !== SUMMARY).length;
+        body.append(row(k ? (PLAIN[k] || [k])[0] : "Forms from before", `${n} form${n === 1 ? "" : "s"}, ${a.turnedIn[k] ? "turned in" : "ready to sign"}`, () => scrForms(k)));
+      }
+      frame("My forms", body, { back: () => scrHome(), backLabel: "Home" });
     });
   }
 
@@ -693,7 +843,7 @@
     const status = h("p", { role: "status" });
     const cam = h("input", { type: "file", accept: "image/*,application/pdf", capture: "environment", id: "cam", class: "sr", on: { change: async (e) => {
       const f = e.target.files[0]; if (!f) return;
-      status.textContent = "Locking the picture…";
+      status.textContent = "Adding the picture…";
       const { bytes, type } = await shrink(f);
       const ext = type === "application/pdf" ? "pdf" : "jpg";
       const meta = await putBlob(bytes, { name: `${kind.value.replace(/\W+/g, "-")}-${ymd(new Date())}.${ext}`, label: kind.value, type, kind: "paper" });
@@ -704,7 +854,7 @@
     } } });
     body.append(card(h("h2", {}, "Add a paper"), h("label", { for: "pkind" }, "What is it?"), kind,
       h("label", { for: "cam", class: "btn primary" }, "Take a picture"), cam,
-      h("p", { class: "muted" }, "The picture goes straight into your locked file. It isn't saved to your photo library."), status));
+      h("p", { class: "muted" }, S.key ? "The picture goes straight into your locked file. It isn't saved to your photo library." : "This picture won't be kept until you save your answers."), status));
     const list = S.doc._app.papers;
     body.append(h("h2", {}, "Your papers"));
     if (!list.length) body.append(h("p", {}, "No papers yet."));
@@ -712,11 +862,11 @@
       body.append(h("section", { class: "card" }, h("h3", {}, p.label), h("p", { class: "muted" }, "Added " + nice(new Date(p.added))),
         h("div", { class: "row" }, btn("Look at it", () => openBlob(p)), btn("Delete", async () => {
           if (!(await confirmBox(`Delete this ${p.label}? This can't be undone.`))) return;
-          await Store.remove(p.blob); S.doc._app.papers = list.filter((x) => x !== p); await saveNow(); scrPapers(false);
+          await dropBlob(p.blob); S.doc._app.papers = list.filter((x) => x !== p); await saveNow(); scrPapers(false);
         }, "ghost"))));
     }
-    frame(add ? "Add a paper" : "My papers", body, { back: () => scrHome() });
-    if (add) setTimeout(() => kind.focus(), 50);
+    frame("My papers", body, { back: () => scrHome(), backLabel: "Home" });
+    
   }
 
   function confirmBox(text) {
@@ -736,19 +886,21 @@
     body.append(h("h2", {}, "Coming up"));
     body.append(h("ul", { class: "plain dates" }, items.map((d) => h("li", {}, h("strong", {}, nice(d.when)), h("span", {}, d.what), h("span", { class: "muted" }, d.how)))));
     body.append(h("div", { class: "row" }, btn("Add to my calendar", () => saveBytes(new TextEncoder().encode(ics(items)), "benefits-reminders.ics", "text/calendar"), "primary"),
-      btn("Print my year", () => printThis(yearSheet(items)))));
+      inFrame() ? null : btn("Print my year", () => printThis(yearSheet(items)))));
     body.append(h("p", { class: "muted" }, "Calendar entries say only “Benefits paperwork due: open the app”, because calendars copy to the cloud."));
     body.append(h("h2", {}, "Programs you get now"));
     body.append(h("p", { class: "muted" }, "Tell the app when each one started or was last renewed, and it works out the next review."));
     const have = S.st.reviews.filter((r) => S.doc._app.have[r.key]);
-    if (!have.length) body.append(h("p", {}, "None marked yet. On “What may fit”, tick “I get this now” for each program you have."));
+    if (!have.length) body.append(h("p", {}, "None marked yet. When you pick a program, tick “I already get this” if you have it."));
     for (const r of have) {
       const iid = "since-" + r.key;
       const cur = S.doc._app.have[r.key].since || "";
-      body.append(h("section", { class: "card" }, h("h3", {}, r.program), h("p", { class: "muted" }, r.what),
+      body.append(h("section", { class: "card" }, h("h3", {}, plain(r).title === r.program ? r.program : plain(r).title), h("p", { class: "muted" }, r.what),
         r.every_months ? [h("label", { for: iid }, "Started or last renewed"), h("input", { id: iid, type: "date", value: cur, on: { change: (e) => { S.doc._app.have[r.key].since = e.target.value; save(); } } })] : h("p", {}, "No set review date.")));
     }
-    frame("Reminders", body, { back: () => scrHome() });
+    const ch = changeMatches();
+    if (ch.length) body.prepend(row(`${ch.length} rule change${ch.length > 1 ? "s" : ""} may affect you`, "Read what's changing", () => scrChanges()));
+    frame("Dates to remember", body, { back: () => scrHome(), backLabel: "Home" });
   }
 
   function ics(items) {
@@ -772,7 +924,7 @@
     const ch = changeMatches();
     const body = h("div", {}, h("p", { class: "muted" }, `From the public list of program changes${S.changes.updated ? ", updated " + S.changes.updated : ""}. It names no one; the app compares it with your answers on this phone.`));
     for (const c of ch) body.append(h("section", { class: "card" }, h("p", { class: "status" }, "Starts " + c.starts), h("h2", {}, c.title), h("p", {}, c.what), h("p", {}, h("strong", {}, "What to do: "), c.todo), h("p", { class: "muted" }, "Source: " + c.source)));
-    frame("Changes that may affect you", body, { back: () => scrHome() });
+    frame("Changes that may affect you", body, { back: () => scrReminders() });
   }
 
   // ------------------------------------------------------------------ copies, hand-off, backup
@@ -799,9 +951,9 @@
     frame(title, h("form", { on: { submit: async (e) => {
       e.preventDefault(); err.textContent = ""; go.disabled = true; go.textContent = "Locking…";
       const ok = await Promise.any(S.file.row.keys.filter((k) => k.kind === "passphrase").map((k) => MRSCrypto.unlockBytes(k.blob, normPass(inp.value)))).then(() => true, () => false);
-      if (!ok) { err.textContent = "Those aren't this file's four words. The copy has to use the same words so it opens on Bradley's laptop."; go.disabled = false; go.textContent = "Make the locked copy"; return; }
+      if (!ok) { err.textContent = `Those aren't this file's four words. The copy has to use the same words so it opens on ${HELPER.name}'s laptop.`; go.disabled = false; go.textContent = "Make the locked copy"; return; }
       await onOk(normPass(inp.value));
-    } } }, h("p", {}, why), h("label", { for: "xp" }, "Type your four words"), inp, err, go), { back: scrSave });
+    } } }, h("p", {}, why), h("label", { for: "xp" }, "Type your four words"), inp, err, go), { back: () => scrSave() });
   }
 
   async function makeCopy(pass, how) {
@@ -814,29 +966,30 @@
   }
 
   function scrSave(note) {
+    if (!S.key) return S.doc._app.sample ? scrSettings() : scrKeep(() => S.key ? scrSave() : scrSettings(), () => scrSettings());
     const body = h("div", {});
-    if (note) body.append(h("p", { class: "note", role: "status" }, note));
+    if (typeof note === "string" && note) body.append(h("p", { class: "note", role: "status" }, note));
     const last = S.doc._app.lastCopy;
     body.append(h("p", {}, last ? "Last locked copy: " + nice(new Date(last)) + "." : "You haven't saved a locked copy yet. Once a month is a good habit."));
-    body.append(card(h("h2", {}, "Export my file"), h("p", {}, "Saves one locked copy (.mrs) of everything: answers, papers and forms. Use it for a thumb drive, or to hand to Bradley or a lawyer."),
-      h("p", { class: "muted" }, "Handing it to Bradley: in person only, never by email or text. You both sign the hand-off form first, and he erases his copy the same day."),
-      btn("Export my file", () => askPass("Export my file", "The copy is locked with your four words. Bradley's laptop asks for the same words, and you type them there yourself.", (p) => makeCopy(p, "drive")), "primary")));
+    body.append(card(h("h2", {}, "Save a copy"), h("p", {}, `One locked file with everything: answers, papers and forms. Keep it on a thumb drive, or hand it to ${HELPER.name} or a lawyer.`),
+      h("p", { class: "muted" }, `Handing it to ${HELPER.name}: in person only, never by email or text. You both sign the hand-off form first, and he erases his copy the same day.`),
+      btn("Save a copy", () => askPass("Save a copy", `The copy is locked with your four words. ${HELPER.name}'s laptop asks for the same words, and you type them there yourself.`, (p) => makeCopy(p, "drive")), "primary")));
     body.append(card(h("h2", {}, "Save a locked copy to my cloud"), h("p", {}, "Pick iCloud Drive or Google Drive when your phone asks where to save. The copy stays locked there."),
       btn("Save to my cloud", () => askPass("Save a locked copy to my cloud", "The copy is locked with your four words before it leaves this phone.", (p) => makeCopy(p, "cloud")))));
     body.append(card(h("h2", {}, "Automatic cloud backup"), h("p", {}, S.doc._app.autoBackup ? "You agreed to automatic backup. It isn't built yet in this demo, so nothing is being sent." : "Off. Your file stays on this phone only."),
       btn(S.doc._app.autoBackup ? "Turn it off" : "Turn it on", () => S.doc._app.autoBackup ? (delete S.doc._app.autoBackup, save(), scrSave("Automatic backup is off.")) : autoBackup1())));
-    body.append(btn("Open a locked copy", scrImport, "ghost"));
-    frame("Save a copy", body, { back: () => scrHome() });
+    body.append(btn("Open a saved copy", scrImport, "ghost"));
+    frame("Save a copy", body, { back: () => scrSettings() });
   }
 
   function autoBackup1() {
-    const ok = h("input", { type: "checkbox", id: "terms" });
+    const ok = h("input", { type: "checkbox", id: "terms" }), aerr = h("p", { class: "err", role: "alert" });
     frame("Privacy terms for automatic backup", h("div", {},
       h("p", {}, "Draft wording, for a lawyer to review before use:"),
-      h("ul", {}, h("li", {}, "A locked copy of your file is saved to your own iCloud or Google account each week."), h("li", {}, "It's locked with your four words before it leaves the phone. Apple, Google and Bradley can't read it."),
+      h("ul", {}, h("li", {}, "A locked copy of your file is saved to your own iCloud or Google account each week."), h("li", {}, `It's locked with your four words before it leaves the phone. Apple, Google and ${HELPER.name} can't read it.`),
         h("li", {}, "You can turn it off at any time and delete the copies from your account.")),
       h("label", { class: "check" }, ok, " I agree to these terms"),
-      btn("Next", () => ok.checked ? autoBackup2() : announce("Tick the box to agree, or go back."), "primary")), { back: scrSave });
+      aerr, btn("Next", () => { if (ok.checked) return autoBackup2(); aerr.textContent = "Tick the box to agree, or go back."; }, "primary")), { back: () => scrSave() });
   }
   function autoBackup2() {
     frame("Are you sure?", h("div", {}, h("p", { class: "lead" }, "Your data will be stored in the cloud, in your own account, locked."),
@@ -850,16 +1003,16 @@
     const pick = h("input", { type: "file", id: "mrs", accept: ".mrs,.json,application/octet-stream", on: { change: async (e) => { const f = e.target.files[0]; if (f) { blob = new Uint8Array(await f.arrayBuffer()); status.textContent = "Chosen: " + f.name; } } } });
     const inp = h("input", { id: "ip", type: "password", autocomplete: "off", autocapitalize: "none" });
     const err = h("p", { class: "err", role: "alert" });
-    frame("Open a locked copy", h("form", { on: { submit: async (e) => {
+    frame("Open a saved copy", h("form", { on: { submit: async (e) => {
       e.preventDefault(); err.textContent = "";
       if (!blob) { err.textContent = "Choose the .mrs file first."; return; }
       try {
         const rec = await MRSCrypto.unlockRecord(blob, normPass(inp.value));
         if (S.key) { await saveNow(); lock(); }
-        scrSetup({ imported: { record: rec }, importPass: normPass(inp.value) });
-      } catch (x) { err.textContent = x.message === "not-a-locked-file" ? "That isn't a locked copy from this app or Bradley's laptop." : "Those words didn't open the copy."; }
+        if (S.doc) lock(); scrSetup({ imported: { record: rec }, importPass: normPass(inp.value) });
+      } catch (x) { err.textContent = x.message === "not-a-locked-file" ? `That isn't a locked copy from this app or ${HELPER.name}'s laptop.` : "Those words didn't open the copy."; }
     } } }, h("label", { for: "mrs" }, "The locked copy (.mrs)"), pick, status, h("label", { for: "ip" }, "The four words it was locked with"), inp, err,
-      h("p", { class: "muted" }, "It becomes a file on this phone, opened with the same words and a new recovery card."),
+      h("p", { class: "muted" }, "It becomes a file on this phone, opened with the same words and a new backup code."),
       h("button", { class: "btn primary", type: "submit" }, "Open it")), { back: () => (S.key ? scrSave() : scrStart()) });
   }
 
@@ -869,29 +1022,31 @@
   function scrSettings() {
     const body = h("div", {});
     let size = 100; try { size = +localStorage.getItem("size") || 100; } catch (e) { /* none */ }
-    body.append(card(h("h2", {}, "Text size"), h("div", { class: "row" }, [100, 115, 130, 150].map((v) => btn(v === 100 ? "Normal" : v + "%", () => setSize(v), v === size ? "primary" : "")))));
-    const keys = S.file.row.keys;
-    body.append(card(h("h2", {}, "Ways to open this file"), h("ul", { class: "plain" }, keys.map((k) => h("li", {}, k.label))),
-      btn("Add a supporter key", addSupporter),
-      h("p", { class: "muted" }, "A family member, guardian or supporter can have their own words. You can remove theirs at any time, and yours stay the same."),
-      keys.filter((k) => k.kind === "supporter").map((k) => btn("Remove " + k.label, async () => { if (!(await confirmBox(`Remove ${k.label}? They won't be able to open the file.`))) return; S.file.row.keys = keys.filter((x) => x !== k); await Store.put(S.file.row); scrSettings(); }, "ghost"))));
-    body.append(card(h("h2", {}, "Face ID or fingerprint"), h("p", {}, "Coming after a hands-on test on an iPhone and an Android phone.")));
-    body.append(card(h("h2", {}, "About this demo"), h("p", {}, "Works: questions, what may fit, filled forms, papers, reminders, locked copies, supporter keys. Not built yet: Face ID, automatic cloud backup, phone notifications.")));
-    body.append(btn("Lock now", () => saveNow().then(() => lock("Your file is locked.")), "primary"));
-    body.append(btn("Remove this file from this phone", async () => {
-      if (!(await confirmBox(`Remove “${S.file.label}” from this phone? Without a locked copy, it can't be brought back.`))) return;
+    body.append(card(h("h2", {}, "Text size"), h("div", { class: "row" }, [100, 115, 130, 150].map((v) => btn(v === 100 ? "Normal" : v + "%", () => { setSize(v); scrSettings(); }, v === size ? "primary" : "")))));
+    if (S.key) {
+      const keys = S.file.row.keys, name = h("input", { id: "fname", type: "text", value: S.file.label, autocomplete: "off" });
+      body.append(card(h("h2", {}, "Backup"), h("p", {}, S.doc._app.lastCopy ? "Last copy: " + nice(new Date(S.doc._app.lastCopy)) + "." : "No copy yet. Save one in case your phone is lost."), btn("Save a copy", () => scrSave())));
+      body.append(card(h("h2", {}, "Let someone help"), h("p", {}, "Give a family member or helper their own four words. You can remove them any time."), btn("Add a helper", addSupporter),
+        keys.filter((k) => k.kind === "supporter").map((k) => btn("Remove " + k.label, async () => { if (!(await confirmBox(`Remove ${k.label}? They won't be able to open the file.`))) return; S.file.row.keys = keys.filter((x) => x !== k); await Store.put(S.file.row); scrSettings(); }, "ghost"))));
+      body.append(card(h("label", { for: "fname" }, "Name of this file"), h("p", { class: "muted" }, "It shows before the file is unlocked, so don't use a full name."), name,
+        btn("Change the name", async () => { const v = name.value.trim(); if (!v) return; S.file.label = S.file.row.label = v; await Store.put(S.file.row); announce("Name changed."); scrSettings(); })));
+    } else if (!S.doc._app.sample) body.append(card(h("h2", {}, "Backup"), h("p", {}, "Your answers aren't saved yet."), btn("Save my answers", () => scrKeep(() => scrSettings(), () => scrSettings()), "primary")));
+    body.append(row("My first answers", "Look them over or change them", () => { S.doc._app.starterDone = false; refresh().then(() => goStep(steps()[0])); }), row("What is a Mason?", "And how to reach a lodge", () => scrAbout(false)));
+    body.append(h("p", { class: "muted small" }, "Not built yet: Face ID, automatic cloud backup and phone notifications."));
+    if (S.key) body.append(btn("Remove this file from this phone", async () => {
+      if (!(await confirmBox(`Remove “${S.file.label}” from this phone? Without a saved copy, it can't be brought back.`))) return;
       const id = S.file.id; await Store.removeAll(id + "/"); await Store.remove(id); lock("The file was removed from this phone.");
     }, "danger"));
-    frame("Settings", body, { back: () => scrHome() });
+    frame("Settings and backup", body, { back: () => scrHome(), backLabel: "Home" });
   }
 
   function addSupporter() {
     const name = h("input", { id: "sname", type: "text", autocomplete: "off" });
     const pass = MRSCrypto.passphrase(S.words);
-    frame("Add a supporter key", h("form", { on: { submit: async (e) => {
+    frame("Add a helper", h("form", { on: { submit: async (e) => {
       e.preventDefault();
       // The open file's key can't be read back out of the browser, so the owner's words unlock it once more to add the new key.
-      askPassForSupporter("Supporter: " + (name.value.trim() || "supporter"), pass);
+      askPassForSupporter("Helper: " + (name.value.trim() || "helper"), pass);
     } } }, h("label", { for: "sname" }, "Who is it for? (first name is enough)"), name,
       h("p", {}, "Their own four words:"), h("p", { class: "pass" }, pass),
       h("p", { class: "muted" }, "Give these to them on paper. They open the same file with their words."),
@@ -910,7 +1065,7 @@
       raw.fill(0);
       await Store.put(S.file.row);
       scrSettings();
-      announce("Supporter key added.");
+      announce("Helper added.");
     } } }, h("label", { for: "own" }, "Type your own four words to add the key"), inp, err, h("button", { class: "btn primary", type: "submit" }, "Add the key")), { back: scrSettings });
   }
 
@@ -920,5 +1075,5 @@
   try { const v = +localStorage.getItem("size"); if (v) setSize(v); } catch (e) { /* none */ }
   Engine.start();
   scrStart();
-  self.__app = { S, Engine, steps, scrHome, scrForms, scrResults }; // for the automated tests
+  self.__app = { S, Engine, steps, scrHome, scrForms, scrResults, scrProgram, refresh, recordOnly }; // for the automated tests
 }
