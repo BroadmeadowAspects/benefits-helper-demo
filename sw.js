@@ -2,7 +2,7 @@
  * It stores only the app's own files (screens, the forms engine and the blank forms). It never sees anyone's
  * answers: those are locked in the app's storage, not in this cache. The list of files is written by build.py.
  */
-const VERSION = "6999e02d8803";
+const VERSION = "1a081bb4fc81";
 const FILES = [
 "./",
 "app.css",
@@ -47,6 +47,7 @@ const FILES = [
 "pyodide/pyodide.js",
 "pyodide/python_stdlib.zip",
 "store.js",
+"typing.js",
 "vendor/scrypt.js",
 "words.js",
 "worker.js"

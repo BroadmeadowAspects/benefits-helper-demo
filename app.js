@@ -597,16 +597,15 @@
         let v = getPath(S.doc, f);
         const attrs = { id: iid, type: "text", value: v === undefined ? "" : String(v), "aria-describedby": desc, autocomplete: "off" };
         if (q.kind === "money" || q.kind === "number") Object.assign(attrs, { inputmode: "decimal", placeholder: q.kind === "money" ? "$" : "" });
-        if (q.kind === "date") Object.assign(attrs, { inputmode: "numeric", placeholder: "MM/DD/YYYY" });
-        if (q.kind === "month") Object.assign(attrs, { inputmode: "numeric", placeholder: "MM/YYYY" });
-        if (/ssn|routing|account/.test(f)) Object.assign(attrs, { inputmode: "numeric" });
-        const inp = h("input", attrs);
+        const inp = h("input", attrs), kind = Typing.kindOf(f, q.kind);
+        if (kind) Typing.attach(inp, kind);
         wrap.append(labels[i] ? h("label", { for: iid }, labels[i]) : (q.fields.length === 1 ? h("label", { for: iid, class: "sr" }, q.text) : null), inp);
         return [f, inp];
       });
       collect = () => {
         for (const [f, inp] of ins) {
           let v = inp.value.trim();
+          if (inp.dataset.kind) v = Typing.format(inp.dataset.kind, v, true);
           if ((q.kind === "money" || q.kind === "number") && v !== "") { const n = parseFloat(v.replace(/[$,\s]/g, "")); v = isNaN(n) ? v : n; }
           setPath(S.doc, f, v === "" ? undefined : v);
         }
@@ -625,8 +624,10 @@
         const fs = h("fieldset", { class: "card" }, h("legend", {}, `${q.list === "employers" ? "Job" : "Item"} ${i + 1}`));
         for (const c of q.columns) {
           const iid = `l-${q.list}-${i}-${c}`;
-          fs.append(h("label", { for: iid }, colLabel(c)), h("input", { id: iid, type: "text", value: r[c] === undefined ? "" : String(r[c]), inputmode: MONEY_COLS.has(c) ? "decimal" : null,
-            on: { input: (e) => { const v = e.target.value.trim(); if (v === "") delete r[c]; else r[c] = MONEY_COLS.has(c) && !isNaN(parseFloat(v.replace(/[$,]/g, ""))) ? parseFloat(v.replace(/[$,]/g, "")) : v; } } }));
+          const col = Typing.kindOf(c), box = h("input", { id: iid, type: "text", value: r[c] === undefined ? "" : String(r[c]), inputmode: MONEY_COLS.has(c) ? "decimal" : null,
+            on: { input: (e) => { const v = e.target.value.trim(); if (v === "") delete r[c]; else r[c] = MONEY_COLS.has(c) && !isNaN(parseFloat(v.replace(/[$,]/g, ""))) ? parseFloat(v.replace(/[$,]/g, "")) : v; } } });
+          if (col) Typing.attach(box, col);
+          fs.append(h("label", { for: iid }, colLabel(c)), box);
         }
         fs.append(btn("Remove this one", () => { rows.splice(i, 1); drawRows(); }, "ghost"));
         rowsBox.append(fs);
@@ -650,23 +651,23 @@
     } };
   }
 
-  function realDate(v) {
-    const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(v);
-    if (!m) return false;
-    const d = new Date(+m[3], +m[1] - 1, +m[2]);
-    return d.getMonth() === +m[1] - 1 && d.getDate() === +m[2] && +m[3] >= 1900 && +m[3] <= 2100;
+  /** What's wrong with the answers on screen, in plain words, or nothing. Marks the box it's about. */
+  function problem(q, el) {
+    if (el) {
+      for (const box of el.querySelectorAll("input[data-kind]")) {
+        if (box.closest("[hidden]")) continue;
+        box.removeAttribute("aria-invalid");
+        const bad = Typing.check(box.dataset.kind, Typing.format(box.dataset.kind, box.value.trim(), true));
+        if (bad) { box.setAttribute("aria-invalid", "true"); box.focus(); return bad; }
+      }
+    }
+    const dob = q.id === "applicant.dob" && getPath(S.doc, q.fields[0]);
+    return dob && new Date(dob) > today() ? "That date is in the future. Check the year." : "";
   }
-  const realMonth = (v) => { const m = /^(\d{1,2})\/(\d{4})$/.exec(v); return !!m && +m[1] >= 1 && +m[1] <= 12 && +m[2] >= 1900 && +m[2] <= 2100; };
-
-  /** What's wrong with the answer on screen, in plain words, or nothing. */
-  function problem(q) {
-    const v = getPath(S.doc, q.fields[0]);
-    if (!v) return "";
-    if (q.kind === "date" && !realDate(v)) return "That date doesn't look right. Write it like 03/14/1951: month, day, year.";
-    if (q.kind === "month" && !realMonth(v)) return "That month doesn't look right. Write it like 07/2027: month, then year.";
-    if (q.id === "applicant.dob" && new Date(v) > today()) return "That date is in the future. Check the year.";
-    if (q.id === "contact.zip" && !/^\d{5}(-\d{4})?$/.test(String(v).trim())) return "A ZIP code has 5 numbers, like 98027.";
-    return "";
+  /** When locking or leaving mid-answer: drop a half-typed date or number so it never reaches a form. */
+  function dropBad(q) {
+    if (q.kind === "list") { for (const r of S.doc[q.list] || []) for (const c of Object.keys(r)) { const k = Typing.kindOf(c); if (k && Typing.check(k, r[c])) delete r[c]; } return; }
+    for (const f of q.fields) { const k = Typing.kindOf(f, q.kind); if (k && Typing.check(k, getPath(S.doc, f))) setPath(S.doc, f, undefined); }
   }
 
   /** The reminder for helpers sits above these questions, not under them. */
@@ -688,9 +689,9 @@
       }
     };
     /** On lock or leaving: keep the answer unless it's a date that can't be right. */
-    const flush = () => { collect(); if (problem(q)) setPath(S.doc, q.fields[0], undefined); };
+    const flush = () => { collect(); dropBad(q); };
     const move = async (dir) => {
-      if (dir > 0) { collect(); const bad = problem(q); if (bad) { err.textContent = bad; const f = inp.el.querySelector("input"); if (f) f.focus(); return; } a.seen[q.id] = true; } else flush();
+      if (dir > 0) { collect(); const bad = problem(q, inp.el); if (bad) { err.textContent = bad; return; } a.seen[q.id] = true; } else flush();
       save();
       await refresh();
       if (dir === "stop") return unsaved() ? scrKeep(() => scrHome(S.key ? "Saved. You can pick up here any time." : ""), () => scrQuestion(s)) : scrHome(S.key ? "Saved. You can pick up here any time." : "");
@@ -700,8 +701,9 @@
     };
     const speak = h("button", { type: "button", class: "link", on: { click: () => say([lead, q.text, q.help, ...(q.options || []).map((o) => o[1])].filter(Boolean).join(". ")) } }, svg(SPEAK), "Read aloud");
     const g = s.part === "goal" && goalRes();
-    frame(q.text, h("form", { class: "q", on: { submit: (e) => { e.preventDefault(); move(1); } } },
+    frame(q.text, h("form", { class: "q", on: { input: () => { err.textContent = ""; inp.el.querySelectorAll("[aria-invalid]").forEach((x) => x.removeAttribute("aria-invalid")); }, submit: (e) => { e.preventDefault(); move(1); } } },
       q.help ? h("p", { class: "help", id: "q-" + q.id.replace(/\W/g, "_") + "-help" }, q.help) : null,
+      inp.el.querySelector('input[data-kind="date"],input[data-kind="month"]') && q.kind !== "list" ? h("p", { class: "muted small tip" }, "Just type the numbers. The slashes fill in by themselves.") : null,
       inp.el, err,
       h("div", { class: "actions" }, h("button", { class: "btn primary", type: "submit" }, "Next"), btn("Save and stop", () => move("stop"), "ghost"))),
     { back: () => move(-1), right: speak, step: (g ? plain(g).title + ", question " : "Question ") + `${n} of ${inPart.length}`, lead, flush });
