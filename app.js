@@ -73,7 +73,7 @@
     file: null,      // { id, label, row }
     key: null,       // CryptoKey for the open file (kept in memory only while unlocked)
     doc: null,       // the open file: the person's answers plus _app (progress, papers list, forms list)
-    goalQs: [], goalLost: null, flush: null, mem: new Map(), declined: false, saving: null, savedAt: null, idleTimer: null, installEvt: null, changes: null, samples: null,
+    goalQs: [], goalLost: null, flush: null, mem: new Map(), declined: false, review: false, saving: null, savedAt: null, idleTimer: null, installEvt: null, changes: null, samples: null,
   };
   const IDLE_MS = 10 * 60 * 1000;
 
@@ -416,6 +416,7 @@
   const stop = (done, t, sub) => h("li", { class: done ? "stop done" : "stop" }, h("span", { class: "dot" }, done ? svg(DOT) : null), h("span", {}, h("strong", {}, t), h("span", { class: "sub" }, sub)));
 
   async function scrHome(note) {
+    S.review = false;
     await withEngine("Getting ready", async () => {
       await refresh();
       if (!S.changes) { try { S.changes = await loadJson("data/changes.json"); } catch (e) { S.changes = { items: [] }; } }
@@ -487,6 +488,7 @@
     const seq = steps();
     if (fromId === null) return seq.find((s) => s.q && !isDone(s.q)) || seq[seq.length - 1];
     const i = seq.findIndex((s) => s.id === fromId);
+    if (!S.review) return seq.slice(i + 1).find((s) => s.id === "@about" || (s.q && !isDone(s.q))) || seq.find((s) => s.q && !isDone(s.q)) || seq[seq.length - 1];
     return seq[Math.min(i + 1, seq.length - 1)] || seq[0];
   }
   function prevStep(fromId) {
@@ -681,6 +683,7 @@
   const fits = (r) => ({ likely: "Likely fits.", maybe: "Worth checking.", action: "Do this first." }[r.status] || "");
 
   async function scrResults() {
+    S.review = false;
     await withEngine("Help that may fit", async () => {
       await refresh();
       const list = ranked(), top = list.slice(0, 3), rest = list.slice(3), used = S.st.results.filter((r) => !list.includes(r));
@@ -1031,7 +1034,7 @@
       body.append(card(h("label", { for: "fname" }, "Name of this file"), h("p", { class: "muted" }, "It shows before the file is unlocked, so don't use a full name."), name,
         btn("Change the name", async () => { const v = name.value.trim(); if (!v) return; S.file.label = S.file.row.label = v; await Store.put(S.file.row); announce("Name changed."); scrSettings(); })));
     } else if (!S.doc._app.sample) body.append(card(h("h2", {}, "Backup"), h("p", {}, "Your answers aren't saved yet."), btn("Save my answers", () => scrKeep(() => scrSettings(), () => scrSettings()), "primary")));
-    body.append(row("My first answers", "Look them over or change them", () => { S.doc._app.starterDone = false; refresh().then(() => goStep(steps()[0])); }), row("What is a Mason?", "And how to reach a lodge", () => scrAbout(false)));
+    body.append(row("My first answers", "Look them over or change them", () => { S.doc._app.starterDone = false; S.review = true; refresh().then(() => goStep(steps()[0])); }), row("What is a Mason?", "And how to reach a lodge", () => scrAbout(false)));
     body.append(h("p", { class: "muted small" }, "Not built yet: Face ID, automatic cloud backup and phone notifications."));
     if (S.key) body.append(btn("Remove this file from this phone", async () => {
       if (!(await confirmBox(`Remove “${S.file.label}” from this phone? Without a saved copy, it can't be brought back.`))) return;
