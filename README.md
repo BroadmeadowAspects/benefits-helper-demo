@@ -7,6 +7,8 @@ This repository holds the built app (served by GitHub Pages). These files are th
 "Porch light" design (December 28, 2026). Do not rebuild over them with the older `masonic-app/build.py`.
 
 To change the helper's name, the Mason contact details, the plain program names or the test label, edit `plain.js`.
+Everyday bills (food, medicine, utilities, property tax, phone) live in `bills.js`. Its income limits and prices change every
+year: check each one against the agency's page, then update `CHECKED` at the top. `typing.js` adds slashes and dashes as people type.
 After any change, give `VERSION` in `sw.js` a new value so installed copies update.
 
 Third-party pieces: Pyodide 0.27.7 (MPL-2.0), pypdf (BSD), reportlab (BSD), scrypt-js (MIT, see vendor/),

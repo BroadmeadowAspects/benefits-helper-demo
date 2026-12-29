@@ -82,9 +82,12 @@
         call: ["Call 211", "211"], web: ["Find a local food program", "https://agr.wa.gov/foodnearyou"] } },
     arrayrx: { group: "medicine", title: "Free drug discount card", line: "ArrayRx, the state's card. No income limit.",
       status: () => ["open", "Any Washington resident can get the card, at any age or income."],
-      info: { do: ["Sign up online or by phone. Each person needs their own card.", "At the pharmacy, ask for the price with the card and the price with your insurance. You can't use both at once, so pick the lower one."],
-        call: ["Call 800-913-4146", "800-913-4146"], web: ["Sign up at ArrayRxCard.com", "https://www.arrayrxcard.com"] } },
-    utility: { group: "home", title: "Lower electric and gas bills", line: "A monthly discount from your utility.", online: true,
+      sheet: { where: "ArrayRx", anyAge: true, ask: () => ["contact.email"],
+        rows: (d) => [["First name", get(d, "applicant.first"), "start.name"], ["Last name", get(d, "applicant.last"), "start.name"], ["Email", get(d, "contact.email"), "contact.email"], ["Date of birth", get(d, "applicant.dob"), "applicant.dob"]],
+        before: "Use the name and birthday on your prescriptions. No email? Call and they'll help. Each person needs their own card.",
+        web: ["Sign up at ArrayRxCard.com", "https://www.arrayrxcard.com"], call: ["Call 800-913-4146", "800-913-4146"],
+        after: "At the pharmacy, ask for the price with the card and the price with your insurance. You can't use both at once, so pick the lower one. What you pay with the card doesn't count toward your insurance deductible." } },
+    utility: { group: "home", title: "Lower electric and gas bills", line: "A monthly discount from your utility.",
       status: (f) => {
         if (f.utility === "none") return ["hide"];
         if (f.utility && f.utility !== "pse") return ["maybe", "Most Washington utilities have a discount for people with lower incomes."];
@@ -102,7 +105,7 @@
       status: (f) => { const s = fit(f.range, poverty(f.size, 150)); return [s === "over" ? "maybe" : s, `The federal limit is about ${money(poverty(f.size, 150))} a month after taxes for ${f.size === 1 ? "one person" : f.size + " people"}. The state has a second fund that can go higher.`]; },
       info: { do: ["You apply by appointment with the agency for your county. Find it on the state's list.", "Bring your ID, something with your address on it, a heating bill, and proof of income.", "Ask about weatherization too: free insulation and heating repairs."],
         web: ["Find my local agency", "https://www.commerce.wa.gov/liheap"], call: ["Or call 211", "211"] } },
-    property_tax: { group: "home", title: "Lower property taxes", line: "For homeowners 61 and older or with a disability.", online: true,
+    property_tax: { group: "home", title: "Lower property taxes", line: "For homeowners 61 and older or with a disability.",
       status: (f) => {
         if (f.minor || f.owns === false || (f.age !== null && f.age < 60 && !f.disabled)) return ["hide"];
         const lim = TAX[f.county.toLowerCase()], y = f.range && f.range.map((x) => x * 12), s = fit(y, lim);
@@ -121,7 +124,7 @@
         web: (f) => (f.county.toLowerCase() === "king" ? ["Apply online with King County", "https://taxrelief.kingcounty.gov"] : ["Open the state's form", "https://dor.wa.gov/sites/default/files/2022-02/64-0002.pdf"]),
         web2: ["Find my county assessor", "https://dor.wa.gov/countycontacts"],
         after: "The county works out your exact income from your papers. Some counties have their own form or let you apply online, so check with yours first." } },
-    lifeline: { group: "phone", title: "Phone or internet discount", line: "Lifeline: up to $9.25 off each month.", online: true,
+    lifeline: { group: "phone", title: "Phone or internet discount", line: "Lifeline: up to $9.25 off each month.",
       status: (f) => {
         const lim = poverty(f.size, 135), s = fit(f.range, lim);
         if (f.programs.length) return ["likely", `You may qualify through ${f.programs[0].replace(/ \(only.*/, "")}. One discount for each household.`];
@@ -136,8 +139,8 @@
         web: ["Open Lifeline's website", "https://www.lifelinesupport.org"], call: ["Call 800-234-9473", "800-234-9473"],
         after: "Once you're approved, call your phone or internet company and ask them to add Lifeline. Not every company takes part." } },
     internet: { group: "phone", title: "Low-cost home internet", line: "Internet Essentials from Xfinity, $14.95 a month.",
-      status: (f) => (f.programs.length ? ["likely", `It's for people in programs like Apple Health, SNAP or SSI. You told us you have ${f.programs[0].replace(/ \(only.*/, "")}.`] : ["maybe", "It's for people in programs like Apple Health, SNAP, SSI or LIHEAP."]),
-      info: { do: ["This works only where Xfinity has service, and only if you haven't had Xfinity internet in the last 90 days.", "If another company serves you, call them and ask for their low-income plan."],
+      status: (f) => (f.programs.length ? ["likely", `It's for people in programs like Apple Health, SNAP or SSI. You told us you have ${f.programs[0].replace(/ \(only.*/, "")}.`] : [fit(f.range, poverty(f.size, 200)) === "likely" ? "likely" : "maybe", `Your income can be up to about ${money(poverty(f.size, 200))} a month for ${f.size === 1 ? "one person" : f.size + " people"}, or you can qualify through programs like Apple Health, SNAP or SSI.`]),
+      info: { do: ["This works only where Xfinity has service, and only if you haven't had Xfinity internet in the last 90 days and don't owe Comcast money.", "If another company serves you, call them and ask for their low-income plan."],
         web: ["See if I qualify", "https://www.xfinity.com/getIE"] } },
   };
   const GROUPS = [["food", "Food", "Groceries, meals and SNAP", ["basic_food"]], ["medicine", "Medicine", "Pay less at the pharmacy", ["extra_help"]],

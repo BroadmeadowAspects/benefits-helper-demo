@@ -495,7 +495,7 @@
       if (!left.length) body.append(row("Help that may fit", `${S.st.results.length} programs found`, () => scrResults()));
       if (!left.length) body.append(row("Help with everyday bills", "Food, medicine, power, phone", () => scrBills()));
       if (a.forms.length) body.append(row("My forms", `${a.forms.filter((f) => f.name !== SUMMARY).length} filled in`, () => scrAllForms()));
-      body.append(row("My papers", a.papers.length ? `${a.papers.length} saved` : "Letters, cards and bills", () => scrPapers(false)));
+      body.append(row("My papers", a.papers.length ? `${a.papers.length} saved` : "Letters, cards and bills", () => scrPapers()));
       if (!left.length) body.append(row("Dates to remember", bits || "Nothing due soon", () => scrReminders()));
       body.append(row("Settings and backup", "Text size, helpers, copies", () => scrSettings()));
       if (!standalone() && !inFrame() && S.key) body.append(installHint());
@@ -876,7 +876,7 @@
     S.bill = null; await refresh();
     const b = Bills.ITEMS[key], a = S.doc._app, f = billFacts(), id = "bill_" + key, [st, why] = b.status(f), body = h("div", {});
     body.append(h("h2", {}, st === "over" ? "Why it may not fit" : st === "open" ? "Who it's for" : "Why it may fit"), h("p", {}, why || "Your answers suggest this one isn't for you."));
-    if (b.sheet && f.minor) {
+    if (b.sheet && f.minor && !b.sheet.anyAge) {
       body.append(h("p", { class: "note" }, "An adult in the home applies for this one. Start a file for that person and we'll get their answers ready."));
     } else if (b.sheet) {
       const ids = b.sheet.ask(f, S.doc), n = ids.map((x) => S.qById[x]).filter((q) => q && !isDone(q)).length;
@@ -915,7 +915,7 @@
     const li = (n, t, ...kids) => h("li", {}, h("span", { class: "num", "aria-hidden": "true" }, String(n)), h("div", {}, h("strong", {}, t), kids));
     const body = h("div", {}, h("ol", { class: "todo" },
       li(1, "Get ready", h("p", {}, s.before)),
-      li(2, "Open the application", ext(...web, "primary"), s.web2 ? ext(...s.web2) : null, s.call ? h("p", { class: "sub" }, "Need help? ", withPhones(s.call[0].replace(/^Call (?:PSE at )?/, "Call "))) : null),
+      li(2, "Open the application", ext(...web, "primary"), s.web2 ? ext(...s.web2) : null, s.call ? h("p", { class: "sub" }, "Need help? ", withPhones("Call " + s.call[1])) : null),
       li(3, "Copy in your answers", h("p", { class: "sub" }, "Switch back here for each one."))),
     h("ul", { class: "sheetlist" }, rows.map(line)),
     h("p", { class: "note" }, s.after),
@@ -970,47 +970,97 @@
     if (!/^image\//.test(file.type)) return { bytes: new Uint8Array(await file.arrayBuffer()), type: file.type || "application/octet-stream" };
     try {
       const img = await createImageBitmap(file);
-      const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const scale = Math.min(1, 2000 / Math.max(img.width, img.height));
       const c = document.createElement("canvas");
       c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
       c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
       const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.82));
-      return { bytes: new Uint8Array(await blob.arrayBuffer()), type: "image/jpeg" };
+      return { bytes: new Uint8Array(await blob.arrayBuffer()), type: "image/jpeg", w: c.width, hgt: c.height };
     } catch (e) { return { bytes: new Uint8Array(await file.arrayBuffer()), type: file.type }; }
   }
 
   const PAPER_KINDS = ["Social Security letter", "Medicare card", "Apple Health (ProviderOne) card", "Driver's license or state ID", "Bank statement", "Medical record or doctor's letter", "Bill or notice", "Other paper"];
 
-  function scrPapers(add) {
-    const body = h("div", {});
-    const kind = h("select", { id: "pkind" }, PAPER_KINDS.map((k) => h("option", { value: k }, k)));
-    const status = h("p", { role: "status" });
-    const cam = h("input", { type: "file", accept: "image/*,application/pdf", capture: "environment", id: "cam", class: "sr", on: { change: async (e) => {
-      const f = e.target.files[0]; if (!f) return;
-      status.textContent = "Adding the picture…";
-      const { bytes, type } = await shrink(f);
-      const ext = type === "application/pdf" ? "pdf" : "jpg";
-      const meta = await putBlob(bytes, { name: `${kind.value.replace(/\W+/g, "-")}-${ymd(new Date())}.${ext}`, label: kind.value, type, kind: "paper" });
-      S.doc._app.papers.push(meta); await saveNow();
-      e.target.value = "";
-      scrPapers(false);
-      announce("Saved and locked.");
-    } } });
-    body.append(card(h("h2", {}, "Add a paper"), h("label", { for: "pkind" }, "What is it?"), kind,
-      h("label", { for: "cam", class: "btn primary" }, "Take a picture"), cam,
-      h("p", { class: "muted" }, S.key ? "The picture goes straight into your locked file. It isn't saved to your photo library." : "This picture won't be kept until you save your answers."), status));
-    const list = S.doc._app.papers;
-    body.append(h("h2", {}, "Your papers"));
-    if (!list.length) body.append(h("p", {}, "No papers yet."));
+  /** Pictures as one PDF, a page each. Made on the phone. */
+  function picturesToPdf(pages) {
+    const enc = new TextEncoder(), parts = [], at = []; let len = 0;
+    const put = (x) => { const b = typeof x === "string" ? enc.encode(x) : x; parts.push(b); len += b.length; };
+    const obj = (n, head, data) => { at[n] = len; put(`${n} 0 obj\n${head}\n`); if (data) { put("stream\n"); put(data); put("\nendstream\n"); } put("endobj\n"); };
+    put("%PDF-1.4\n");
+    obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+    obj(2, `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => 3 + i * 3 + " 0 R").join(" ")}] >>`);
+    pages.forEach((p, i) => {
+      const n = 3 + i * 3, wide = p.w > p.h, W = wide ? 792 : 612, H = wide ? 612 : 792, k = Math.min((W - 36) / p.w, (H - 36) / p.h), w = p.w * k, hh = p.h * k;
+      const draw = enc.encode(`q ${w.toFixed(2)} 0 0 ${hh.toFixed(2)} ${((W - w) / 2).toFixed(2)} ${((H - hh) / 2).toFixed(2)} cm /P Do Q`);
+      obj(n, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /P ${n + 2} 0 R >> >> /Contents ${n + 1} 0 R >>`);
+      obj(n + 1, `<< /Length ${draw.length} >>`, draw);
+      obj(n + 2, `<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.bytes.length} >>`, p.bytes);
+    });
+    const start = len, n = 3 + pages.length * 3;
+    put(`xref\n0 ${n}\n0000000000 65535 f \n` + at.slice(1).map((o) => String(o).padStart(10, "0") + " 00000 n \n").join("") + `trailer\n<< /Size ${n} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`);
+    const out = new Uint8Array(len); let i = 0; for (const b of parts) { out.set(b, i); i += b.length; }
+    return out;
+  }
+  const isPdf = (b) => b[0] === 37 && b[1] === 80 && b[2] === 68 && b[3] === 70;
+  async function keepPaper(label, bytes) {
+    S.doc._app.papers.push(await putBlob(bytes, { name: `${label.replace(/\W+/g, "-").replace(/^-|-$/g, "")}-${ymd(new Date())}.pdf`, label, type: "application/pdf", kind: "paper" }));
+    await saveNow();
+  }
+  /** A file button that looks like the others. capture: go straight to the camera. */
+  function fileButton(id, label, cls, onfiles, capture) {
+    const inp = h("input", { type: "file", id, class: "sr filepick", accept: capture ? "image/*" : "image/*,application/pdf", capture: capture ? "environment" : null, on: { change: (e) => { const f = [...e.target.files]; e.target.value = ""; if (f.length) onfiles(f); } } });
+    if (!capture) inp.multiple = true;
+    return [inp, h("label", { for: id, class: "btn " + cls }, label)];
+  }
+
+  function scrPapers(note) {
+    const body = h("div", {}), list = S.doc._app.papers;
+    if (typeof note === "string") body.append(h("p", { class: "note", role: "status" }, note));
+    body.append(btn("Add a paper", () => scrAddPaper(), "primary"));
+    if (!list.length) body.append(h("p", {}, "No papers yet. Keep letters, cards and signed forms here, so they're handy when an agency asks for proof."));
     for (const p of list) {
-      body.append(h("section", { class: "card" }, h("h3", {}, p.label), h("p", { class: "muted" }, "Added " + nice(new Date(p.added))),
-        h("div", { class: "row" }, btn("Look at it", () => openBlob(p)), btn("Delete", async () => {
-          if (!(await confirmBox(`Delete this ${p.label}? This can't be undone.`))) return;
-          await dropBlob(p.blob); S.doc._app.papers = list.filter((x) => x !== p); await saveNow(); scrPapers(false);
-        }, "ghost"))));
+      body.append(h("section", { class: "card" }, h("h2", {}, p.label), h("p", { class: "muted" }, "Added " + nice(new Date(p.added))),
+        h("div", { class: "row" }, btn("Open", () => openBlob(p), "", { "aria-label": "Open " + p.label }), btn("Print or share", () => saveBlob(p), "", { "aria-label": "Print or share " + p.label })),
+        btn("Delete", async () => {
+          if (!(await confirmBox(`Delete this paper (${p.label})? This can't be undone.`))) return;
+          await dropBlob(p.blob); S.doc._app.papers = list.filter((x) => x !== p); await saveNow(); scrPapers("Deleted.");
+        }, "ghost", { "aria-label": "Delete " + p.label })));
     }
     frame("My papers", body, { back: () => scrHome(), backLabel: "Home" });
-    
+  }
+
+  function scrAddPaper(label, pages) {
+    pages = pages || [];
+    const kind = h("select", { id: "pkind" }, PAPER_KINDS.map((k) => h("option", { value: k, selected: k === label }, k)));
+    const err = h("p", { class: "err", role: "alert" }), status = h("p", { role: "status" });
+    const take = async (files) => {
+      err.textContent = ""; status.textContent = "Adding…";
+      let pdfs = 0; const bad = [];
+      for (const f of files) {
+        try {
+          const raw = f.type === "application/pdf" || /\.pdf$/i.test(f.name) ? new Uint8Array(await f.arrayBuffer()) : null;
+          if (raw) { if (!isPdf(raw)) throw new Error("not a PDF"); await keepPaper(kind.value, raw); pdfs++; continue; }
+          const { bytes, type, w, hgt } = await shrink(f);
+          if (type !== "image/jpeg" || !w) throw new Error("not a picture");
+          pages.push({ bytes, w, h: hgt });
+        } catch (e) { bad.push(f.name); }
+      }
+      if (bad.length) { status.textContent = ""; err.textContent = "That file couldn't be read. Try a photo or a PDF."; if (!pages.length || pages.length === shown) return; }
+      if (pdfs && !pages.length) return scrPapers(`Added. ${S.key ? "It's locked in your file." : KEEP}`);
+      scrAddPaper(kind.value, pages);
+    };
+    const shown = pages.length, KEEP = "Save your answers to keep it.";
+    const body = h("div", {}, h("label", { for: "pkind" }, "What is it?"), kind);
+    if (shown) {
+      body.append(h("div", { class: "pages" }, pages.map((p, i) => { const u = URL.createObjectURL(new Blob([p.bytes], { type: "image/jpeg" })); return h("figure", {}, h("img", { src: u, alt: `Page ${i + 1}`, on: { load: () => URL.revokeObjectURL(u) } }), btn("Remove", () => scrAddPaper(kind.value, pages.filter((x) => x !== p)), "ghost", { "aria-label": `Remove page ${i + 1}` })); })),
+        btn(shown > 1 ? `Save ${shown} pages as a PDF` : "Save as a PDF", async () => { await keepPaper(kind.value, picturesToPdf(pages)); scrPapers(`Saved as a PDF. ${S.key ? "It's locked in your file." : KEEP}`); }, "primary"),
+        ...fileButton("cam", "Take another page", "", take, true));
+    } else {
+      body.append(...fileButton("cam", "Take a picture", "primary", take, true), ...fileButton("pick", "Choose a photo or PDF", "", take, false),
+        h("p", { class: "muted" }, "Lay the paper flat in good light. More than one page? Take them one after another."));
+    }
+    body.append(status, err, h("p", { class: "muted small" }, S.key ? "It stays in your locked file on this phone." : "Papers aren't kept until you save your answers."));
+    frame(shown ? "Can you read it?" : "Add a paper", body, { back: () => scrPapers() });
   }
 
   function confirmBox(text) {
@@ -1083,7 +1133,7 @@
   async function restoreBlobs(rec) {
     const papers = [], forms = [];
     for (const p of rec._papers || []) papers.push(await putBlob(b64.dec(p.data), { name: p.name, label: p.label, type: p.type, kind: "paper" }));
-    for (const f of rec._forms || []) forms.push(await putBlob(b64.dec(f.data), { name: f.name, kind: "form" }));
+    for (const f of rec._forms || []) forms.push(await putBlob(b64.dec(f.data), { name: f.name, kind: "form", goal: f.goal }));
     delete S.doc._papers; delete S.doc._forms;
     S.doc._app.papers = papers; S.doc._app.forms = forms;
   }
@@ -1120,25 +1170,8 @@
       btn("Save a copy", () => askPass("Save a copy", `The copy is locked with your four words. ${HELPER.name}'s laptop asks for the same words, and you type them there yourself.`, (p) => makeCopy(p, "drive")), "primary")));
     body.append(card(h("h2", {}, "Save a locked copy to my cloud"), h("p", {}, "Pick iCloud Drive or Google Drive when your phone asks where to save. The copy stays locked there."),
       btn("Save to my cloud", () => askPass("Save a locked copy to my cloud", "The copy is locked with your four words before it leaves this phone.", (p) => makeCopy(p, "cloud")))));
-    body.append(card(h("h2", {}, "Automatic cloud backup"), h("p", {}, S.doc._app.autoBackup ? "You agreed to automatic backup. It isn't built yet in this demo, so nothing is being sent." : "Off. Your file stays on this phone only."),
-      btn(S.doc._app.autoBackup ? "Turn it off" : "Turn it on", () => S.doc._app.autoBackup ? (delete S.doc._app.autoBackup, save(), scrSave("Automatic backup is off.")) : autoBackup1())));
     body.append(btn("Open a saved copy", scrImport, "ghost"));
     frame("Save a copy", body, { back: () => scrSettings() });
-  }
-
-  function autoBackup1() {
-    const ok = h("input", { type: "checkbox", id: "terms" }), aerr = h("p", { class: "err", role: "alert" });
-    frame("Privacy terms for automatic backup", h("div", {},
-      h("p", {}, "Draft wording, for a lawyer to review before use:"),
-      h("ul", {}, h("li", {}, "A locked copy of your file is saved to your own iCloud or Google account each week."), h("li", {}, `It's locked with your four words before it leaves the phone. Apple, Google and ${HELPER.name} can't read it.`),
-        h("li", {}, "You can turn it off at any time and delete the copies from your account.")),
-      h("label", { class: "check" }, ok, " I agree to these terms"),
-      aerr, btn("Next", () => { if (ok.checked) return autoBackup2(); aerr.textContent = "Tick the box to agree, or go back."; }, "primary")), { back: () => scrSave() });
-  }
-  function autoBackup2() {
-    frame("Are you sure?", h("div", {}, h("p", { class: "lead" }, "Your data will be stored in the cloud, in your own account, locked."),
-      btn("Yes, store it in the cloud", () => { S.doc._app.autoBackup = new Date().toISOString(); save(); scrSave("Saved your choice. In this demo nothing is sent yet: the backup itself comes in a later version."); }, "primary"),
-      btn("No, keep it on this phone only", () => scrSave("Nothing changed. Your file stays on this phone only."))), { back: autoBackup1 });
   }
 
   function scrImport() {
