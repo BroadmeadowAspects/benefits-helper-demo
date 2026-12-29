@@ -4,8 +4,9 @@
   "use strict";
   const KINDS = {
     date: { mode: "numeric", hint: "MM/DD/YYYY" }, month: { mode: "numeric", hint: "MM/YYYY" },
-    phone: { mode: "tel", hint: "425-555-0100" }, ssn: { mode: "numeric", hint: "123-45-6789" },
-    zip: { mode: "numeric", hint: "98027" }, digits: { mode: "numeric", hint: "" },
+    // Hints say how many numbers, so an empty box never looks already filled in.
+    phone: { mode: "tel", hint: "10 numbers" }, ssn: { mode: "numeric", hint: "9 numbers" },
+    zip: { mode: "numeric", hint: "5 numbers" }, digits: { mode: "numeric", hint: "" },
   };
 
   /** Which kind of number a field holds, from its question kind and its name in the record. */

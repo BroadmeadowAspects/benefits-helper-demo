@@ -602,6 +602,12 @@
         let v = getPath(S.doc, f);
         const attrs = { id: iid, type: "text", value: v === undefined ? "" : String(v), "aria-describedby": desc, autocomplete: "off" };
         if (q.kind === "money" || q.kind === "number") Object.assign(attrs, { inputmode: "decimal", placeholder: q.kind === "money" ? "$" : "" });
+        if (f === "bank.type") {
+          const sel = h("select", { id: iid, "aria-describedby": desc }, [["", "Choose one"], ["checking", "Checking"], ["savings", "Savings"]]
+            .map(([c, l]) => h("option", { value: c, selected: String(v || "").toLowerCase().startsWith(c || "-") }, l)));
+          wrap.append(h("label", { for: iid }, labels[i]), sel);
+          return [f, sel];
+        }
         const inp = h("input", attrs), kind = Typing.kindOf(f, q.kind);
         if (kind) Typing.attach(inp, kind);
         wrap.append(labels[i] ? h("label", { for: iid }, labels[i]) : (q.fields.length === 1 ? h("label", { for: iid, class: "sr" }, q.text) : null), inp);
@@ -685,7 +691,14 @@
     if (!s || !s.q) return goStep(s || { id: "@results" });
     const lead = LEAD[s.q.id], q = lead ? { ...s.q, help: "" } : s.q, a = S.doc._app;
     a.pos = s.id;
-    const seq = steps(), inPart = seq.filter((x) => x.part === s.part && x.q);
+    const seq = steps();
+    let inPart = seq.filter((x) => x.part === s.part && x.q);
+    // A program's questions are counted from the ones still open when the person chose it, so the count
+    // matches the "Answer N questions" button. A question that only now applies joins the end of the count.
+    if (s.part === "goal" && Array.isArray(a.ask) && a.ask.length) {
+      if (!a.ask.includes(s.id)) a.ask.push(s.id);
+      inPart = a.ask.map((id) => ({ id }));
+    }
     const n = inPart.findIndex((x) => x.id === s.id) + 1;
     const inp = inputFor(q);
     const err = h("p", { class: "err", role: "alert" });
@@ -744,7 +757,7 @@
         if (i === 0) body.append(h("section", { class: "lamp" }, h("h2", {}, p.title), h("p", {}, urgent ? "Do this first. " + (r.key === "gl_relief" ? "You told us something is urgent." : p.what) : fits(r) + " " + p.what), btn("Choose this", () => scrProgram(r.key), "primary", { "aria-label": "Choose " + p.title })));
         else body.append(row(p.title, fits(r) + " " + p.what, () => scrProgram(r.key)));
       });
-      if (rest.length) body.append(h("details", { class: "more" }, h("summary", {}, `See ${rest.length} more`), rest.map((r) => row(plain(r).title, [r.key === "legal" ? "" : fits(r), plain(r).what].join(" ").trim(), () => scrProgram(r.key)))));
+      if (rest.length) body.append(h("details", { class: "more", on: { toggle: (e) => { e.target.querySelector("summary").textContent = e.target.open ? "Show fewer" : `See ${rest.length} more`; } } }, h("summary", {}, `See ${rest.length} more`), rest.map((r) => row(plain(r).title, [r.key === "legal" ? "" : fits(r), plain(r).what].join(" ").trim(), () => scrProgram(r.key)))));
       if (used.length) body.append(h("details", { class: "more" }, h("summary", {}, `Already have or turned in (${used.length})`), used.map((r) => row(plain(r).title, S.doc._app.have[r.key] ? "You get this now" : "Turned in", () => scrProgram(r.key)))));
       body.append(h("p", { class: "muted small" }, "These are good guesses, not decisions. The agency decides."));
       frame(top.length > 1 ? `Start with ${top.length === 3 ? "one of these three" : "one of these"}` : "Help that may fit", body, { back: () => scrHome(), backLabel: "Home", hero: h("p", {}, "Pick one. We'll ask only what it needs.") });
@@ -764,7 +777,7 @@
     const n = ids.map((id) => S.qById[id]).filter((q) => q && !isDone(q)).length;
     const files = r.forms.map((c) => formTitle(c + ".pdf").title);
     const start = () => {
-      const go = async () => { a.goal = key; save(); await refresh(); const s = nextStep(null); s.q ? goStep(s) : scrForms(key); };
+      const go = async () => { a.goal = key; a.ask = ids.filter((id) => S.qById[id] && !isDone(S.qById[id])); save(); await refresh(); const s = nextStep(null); s.q ? goStep(s) : scrForms(key); };
       unsaved() && !S.declined ? scrKeep(go, () => scrProgram(key, from)) : go();
     };
     const body = h("div", {}, h("h2", {}, "Why it may fit"), h("p", {}, r.reason));
