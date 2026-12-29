@@ -49,3 +49,4 @@ self.PLAIN = {
   rep_payee: ["Someone to manage your benefit money", "A person you trust gets and spends your check for you."],
   consent: ["Let us talk to Social Security for you", "Lets Social Security confirm your benefits with your helper."],
 };
+/* sw 2 */

@@ -2,7 +2,7 @@
  * It stores only the app's own files (screens, the forms engine and the blank forms). It never sees anyone's
  * answers: those are locked in the app's storage, not in this cache. The list of files is written by build.py.
  */
-const VERSION = "b00032444e95";
+const VERSION = "d2519474028b";
 const FILES = [
 "./",
 "app.css",
@@ -54,7 +54,7 @@ const FILES = [
 const CACHE = "benefits-helper-" + VERSION;
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
