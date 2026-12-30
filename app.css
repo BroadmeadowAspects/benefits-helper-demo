@@ -118,3 +118,12 @@ input[aria-invalid=true]{border-color:var(--bad)}.tip{margin-bottom:.7rem}
 .btn.mini{flex:none;width:auto;min-width:6rem;min-height:3rem;margin:0;padding:.3rem 1rem}
 .pages{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;margin:1rem 0 .4rem}.pages figure{margin:0}.pages figure:only-child{grid-column:1/-1}.pages img{display:block;width:100%;max-height:26rem;object-fit:contain;border:2px solid var(--line);border-radius:.8rem;background:var(--pick)}
 .blank{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.4rem 0;border-bottom:1px solid var(--line)}
+
+/* reading a paper */
+.found{margin:0 0 1.1rem}.found label{margin-top:0}.pages.small{margin-top:0}.pages.small img{max-height:11rem}.found .strip{display:block;width:100%;max-height:7rem;object-fit:contain;object-position:left center;background:#fff;border:2px solid var(--line);border-radius:.8rem;margin:.3rem 0 .6rem;padding:.3rem}
+.found .tip{margin:.5rem 0 0}.found.look input,.found.look select{border-color:var(--bad)}.found.look .tip{font-weight:700}
+.note.warn{border:2px solid var(--bad)}
+.busybar{height:.6rem;border-radius:1rem;background:var(--pick);overflow:hidden;margin:1rem 0}.busybar i{display:block;height:100%;width:35%;border-radius:1rem;background:var(--ink);animation:slide 1.6s ease-in-out infinite alternate}
+@keyframes slide{to{transform:translateX(186%)}}
+@media (prefers-reduced-motion:reduce){.busybar i{animation:none;width:100%}}
+[hidden]{display:none!important}

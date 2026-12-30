@@ -254,7 +254,7 @@
         return [s === "over" ? "maybe" : s, `PSE's limit in ${f.county} County is ${money(lim)} a month after taxes for ${f.size === 1 ? "one person" : f.size + " people"}. It takes 5% to 45% off each month, and gives grants of $250 to $1,000.`]; },
       sheet: { where: "PSE", ask: (f, d) => (f.utility && f.utility !== "pse" ? ["bills.utility"] : ["bills.utility", ...peopleQ(f, d), "housing.situation", "bills.home_type", "income[]", "start.address", "start.phones", "contact.email"]),
         rows: (d, f) => [["Name", name(d, "applicant"), "start.fullname"], ["Address", street(d), "start.address"], ["City, state, ZIP", place(d), "start.address"], ["County", f.county, "start.address"],
-          ["Phone", get(d, "contact.phone") || get(d, "contact.cell"), "start.phones"], ["Email", get(d, "contact.email"), "contact.email"], ["People in the home", f.people, "bills.people"],
+          ["Phone", get(d, "contact.phone") || get(d, "contact.cell"), "start.phones"], ["Email", get(d, "contact.email"), "contact.email"], ["PSE account number", get(d, "bills.account")], ["People in the home", f.people, "bills.people"],
           ["Own or rent", { own: "Own", rent: "Rent", subsidized: "Subsidized" }[f.home] || (f.home ? "Pick what matches the lease or deed" : ""), "housing.situation"], ["Type of home", { house: "1-3 family", apartment: "4+ family", highrise: "Hi-rise", mobile: "Mobile", rv: "RV" }[get(d, "bills.home_type")], "bills.home_type"], ...incomeRows(f)],
         before: "Have your PSE bill handy for the account number. The name on the bill must be yours.",
         web: ["Open PSE's application", "https://www.pse.com/account-and-billing/assistance-programs/bill-discount-rate"], call: ["Call PSE at 888-225-5773", "888-225-5773"],

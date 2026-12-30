@@ -1079,6 +1079,81 @@
     frame("My papers", body, { back: () => scrHome(), backLabel: "Home" });
   }
 
+  // ------------------------------------------------------------------ reading a paper: we show what we saw, and use it only when they say it's right
+  const YOURS = "This stays on your phone.";
+  function scrReading(label, pages) {
+    let on = true;
+    const stop = () => { on = false; }, body = h("div", {},
+      h("div", { class: "pages" }, picOf(pages[0], "Your picture")),
+      h("div", { class: "busybar", "aria-hidden": "true" }, h("i", {})),
+      h("p", { role: "status" }, "This can take up to a minute. " + YOURS),
+      btn("Skip and just save the paper", () => { stop(); savePaper(label, pages); }, "ghost"));
+    frame("Reading your paper", body, { back: () => { stop(); scrAddPaper(label, pages); } });
+    const here = () => on && body.isConnected && S.doc;
+    Scan.look(label, pages.map((p) => p.bytes), () => !here()).then((r) => { if (here()) scrFound(r, pages, label); }, () => { if (here()) scrFound({ kind: label, facts: {} }, pages, label); });
+  }
+  const picOf = (p, alt) => { const u = URL.createObjectURL(new Blob([p.bytes], { type: "image/jpeg" })); return h("figure", {}, h("img", { src: u, alt, on: { load: () => URL.revokeObjectURL(u) } })); };
+  async function savePaper(label, pages, filled) {
+    await keepPaper(label, picturesToPdf(pages));
+    scrPapers(`${filled ? `Done. ${filled} ${filled === 1 ? "answer" : "answers"} filled in, and your paper is saved.` : "Saved as a PDF."} ${S.key ? "It's locked in your file." : "Save your answers to keep it."}`);
+  }
+  const moneyText = (n) => "$" + (+n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const plainName = (s) => String(s || "").toLowerCase().replace(/[^a-z ]/g, "").trim();
+
+  /** What each fact fills in. now() is the answer already there; use() returns how many answers changed. */
+  function factFields(facts) {
+    const d = S.doc, first = getPath(d, "applicant.first"), out = [];
+    const mine = (re) => { const rows = (d.income || []).filter((r) => re.test(String(r.type || ""))); return rows.find((r) => first && plainName(r.who).includes(plainName(first))) || (rows.length === 1 && !rows[0].who ? rows[0] : null); };
+    const pay = (key, label, type, re) => { const old = mine(re); out.push({ key, label, help: "Before anything is taken out.", value: (+facts[key].value).toFixed(2), kind: "money", now: old && +old.monthly_gross ? moneyText(old.monthly_gross) : "",
+      same: (v) => old && +old.monthly_gross === v, use: (v) => { if (old) old.monthly_gross = v; else (d.income = d.income || []).push({ type, ...(first ? { who: first } : {}), monthly_gross: v }); d._app.gates.income = true; } }); };
+    const set = (path) => (v) => setPath(d, path, v), is = (path) => (v) => getPath(d, path) === v;
+    if (facts.name && !first) { const w = facts.name.value.split(" ").filter((x) => !/^(jr|sr|ii|iii|iv)$/i.test(x)); out.push({ key: "name", label: "First name", value: w[0], same: () => false, use: set("applicant.first") }, { key: "name", label: "Last name", value: w[w.length - 1], same: () => false, use: set("applicant.last") }); }
+    if (facts.mbi) out.push({ key: "mbi", label: "Medicare number", value: facts.mbi.value, kind: "mbi", compare: true, now: getPath(d, "medicare.number") || "", same: (v) => String(getPath(d, "medicare.number") || "").replace(/[^A-Z0-9]/gi, "").toUpperCase() === String(v).replace(/[^A-Z0-9]/gi, "").toUpperCase(), use: set("medicare.number") });
+    if (facts.parts) { const was = getPath(d, "start.medicare"), names = { ab: "Part A and Part B", a: "Part A only" }; out.push({ key: "parts", label: "Medicare you have", value: "ab", options: names, now: { ...names, none: "No Medicare", unsure: "Not sure" }[was] || "", same: is("start.medicare"), use: (v) => { setPath(d, "start.medicare", v); setPath(d, "medicare.has_part_a", true); setPath(d, "medicare.has_part_b", v === "ab"); } }); }
+    if (facts.gross) pay("gross", "Social Security each month", "Social Security", /social security(?! income)|ssdi/i);
+    if (facts.ssi) pay("ssi", "SSI each month", "SSI", /\bssi\b|supplemental security/i);
+    if (facts.utility) { const names = { pse: "Puget Sound Energy", scl: "Seattle City Light" }; out.push({ key: "utility", label: "Power company", value: facts.utility.value, options: names, now: { ...names, other: "Another company", none: "No bill in your name" }[getPath(d, "bills.utility")] || "", same: is("bills.utility"), use: set("bills.utility") }); }
+    if (facts.account) out.push({ key: "account", label: "Account number", value: facts.account.value, kind: "digits", now: getPath(d, "bills.account") || "", same: is("bills.account"), use: set("bills.account") });
+    return out;
+  }
+
+  function scrFound(r, pages, label) {
+    const kind = r.kind, facts = r.facts, fields = factFields(facts), back = { back: () => scrAddPaper(kind, pages) };
+    if (!fields.length) return frame("We couldn't read it", h("div", {},
+      h("p", {}, "Nothing was filled in. A clearer picture may work."),
+      h("ul", { class: "plain" }, ["Lay the paper flat, in bright light.", "Hold the phone straight above it.", "Fill the screen with the paper, and hold still."].map((t) => h("li", {}, t))),
+      btn("Take it again", () => scrAddPaper(kind), "primary"), btn("Just save this one", () => savePaper(label, pages), "")), back);
+    const body = h("div", {}), first = getPath(S.doc, "applicant.first"), last = getPath(S.doc, "applicant.last");
+    if (facts.name && first) { const on = plainName(facts.name.value).split(" "), ok = [first, last].filter(Boolean).every((n) => plainName(n).split(" ").every((w) => on.includes(w)));
+      if (!ok) body.append(h("p", { class: "note warn" }, h("strong", {}, "Check the name. "), `This paper says ${facts.name.value}. This file is for ${[first, last].filter(Boolean).join(" ")}.`)); }
+    else if (kind !== "Medicare card" && first && r.saw && ![first, last].filter(Boolean).every(r.saw)) body.append(h("p", { class: "note warn" }, h("strong", {}, "Check the name. "), `We didn't see ${[first, last].filter(Boolean).join(" ")} on this paper. Make sure it's the right person's.`));
+    if (kind !== label) body.append(h("p", { class: "note" }, `This looks like a ${kind === "Bill or notice" ? "bill" : kind}, so we'll save it as one.`));
+    body.append(h("div", { class: "pages small" }, picOf(pages[0], "Your picture")));
+    const boxes = fields.map((f, i) => {
+      const id = "found" + i, unsure = !!facts[f.key].unsure, strip = f.options ? null : facts[f.key].strip, err = h("p", { class: "err", id: id + "e", role: "alert" });
+      const box = f.options ? h("select", { id }, [...Object.entries(f.options), ["", "Don't use this"]].map(([v, t]) => h("option", { value: v, selected: v === f.value }, t)))
+        : h("input", { id, type: "text", value: f.value, autocomplete: "off", autocapitalize: f.kind === "mbi" ? "characters" : null, spellcheck: "false", inputmode: f.kind === "money" ? "decimal" : f.kind === "digits" ? "numeric" : null, "aria-describedby": `${id}h ${id}e`, on: { input: () => { err.textContent = ""; box.removeAttribute("aria-invalid"); } } });
+      const tips = [f.help, unsure ? "Hard to read. Check each one against your paper." : f.compare ? "Check each letter and number." : "", f.now && !f.same(f.kind === "money" ? parseFloat(f.value) : f.value) ? `You told us ${f.now} before. This will replace it.` : ""].filter(Boolean);
+      if (f.options && tips.length) box.setAttribute("aria-describedby", id + "h");
+      body.append(h("div", { class: "found" + (unsure ? " look" : "") }, h("label", { for: id }, f.label), strip ? h("img", { class: "strip", src: strip, alt: "The same spot on your paper" }) : null, box, h("div", { id: id + "h" }, tips.map((t) => h("p", { class: "tip" }, t))), err));
+      return { f, box, err };
+    });
+    body.append(btn("Yes, that's right", async () => {
+      const good = []; let bad = null;
+      for (const { f, box, err } of boxes) {
+        let v = box.value.trim(), msg = ""; err.textContent = "";
+        if (!v) continue; // left empty: not used
+        if (f.kind === "mbi") { if (Scan.goodMbi(v)) { v = v.toUpperCase().replace(/[^A-Z0-9]/g, ""); v = `${v.slice(0, 4)}-${v.slice(4, 7)}-${v.slice(7)}`; } else msg = "A Medicare number has 11 letters and numbers, like 1EG4-TE5-MK72. Check it, or leave it blank."; }
+        else if (f.kind === "money") { const n = parseFloat(v.replace(/[$,\s]/g, "")); if (isFinite(n) && n > 0 && /^\$?[\d,\s]+(\.\d{1,2})?$/.test(v)) v = n; else msg = "Type an amount, like 1,234.50, or leave it blank."; }
+        else if (f.kind === "digits" && v.replace(/\D/g, "").length < 6) msg = "That looks too short. Check it, or leave it blank.";
+        if (msg) { err.textContent = msg; box.setAttribute("aria-invalid", "true"); bad = bad || box; } else good.push([f, v]);
+      }
+      if (bad) return bad.focus();
+      let n = 0; for (const [f, v] of good) if (!f.same(v)) { f.use(v); n++; }
+      await savePaper(kind, pages, n);
+    }, "primary"), btn("Just save the paper", () => savePaper(kind, pages), "ghost"), h("p", { class: "muted small" }, "Leave a box blank if you don't want to use it. " + YOURS));
+    frame("Is this right?", body, back);
+  }
   function scrAddPaper(label, pages) {
     pages = pages || [];
     const kind = h("select", { id: "pkind" }, PAPER_KINDS.map((k) => h("option", { value: k, selected: k === label }, k)));
@@ -1100,14 +1175,17 @@
       scrAddPaper(kind.value, pages);
     };
     const shown = pages.length, KEEP = "Save your answers to keep it.";
+    const readIt = btn("Fill in my answers from this", () => scrReading(kind.value, pages), "primary"), saveIt = btn(shown > 1 ? `Save ${shown} pages as a PDF` : "Save as a PDF", () => savePaper(kind.value, pages));
+    const fits = () => { const can = Scan.can(kind.value); readIt.hidden = !can; saveIt.classList.toggle("primary", !can); };
+    kind.addEventListener("change", fits); fits();
     const body = h("div", {}, h("label", { for: "pkind" }, "What is it?"), kind);
     if (shown) {
       body.append(h("div", { class: "pages" }, pages.map((p, i) => { const u = URL.createObjectURL(new Blob([p.bytes], { type: "image/jpeg" })); return h("figure", {}, h("img", { src: u, alt: `Page ${i + 1}`, on: { load: () => URL.revokeObjectURL(u) } }), btn("Remove", () => scrAddPaper(kind.value, pages.filter((x) => x !== p)), "ghost", { "aria-label": `Remove page ${i + 1}` })); })),
-        btn(shown > 1 ? `Save ${shown} pages as a PDF` : "Save as a PDF", async () => { await keepPaper(kind.value, picturesToPdf(pages)); scrPapers(`Saved as a PDF. ${S.key ? "It's locked in your file." : KEEP}`); }, "primary"),
+        readIt, saveIt,
         ...fileButton("cam", "Take another page", "", take, true));
     } else {
       body.append(...fileButton("cam", "Take a picture", "primary", take, true), ...fileButton("pick", "Choose a photo or PDF", "", take, false),
-        h("p", { class: "muted" }, "Lay the paper flat in good light. More than one page? Take them one after another."));
+        h("p", { class: "muted" }, "Lay the paper flat in good light. More than one page? Take them one after another."), h("p", { class: "muted" }, "We can fill in answers from a Medicare card, a Social Security letter or a power bill."));
     }
     body.append(status, err, h("p", { class: "muted small" }, S.key ? "It stays in your locked file on this phone." : "Papers aren't kept until you save your answers."));
     frame(shown ? "Can you read it?" : "Add a paper", body, { back: () => scrPapers() });

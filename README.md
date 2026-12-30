@@ -13,3 +13,10 @@ After any change, give `VERSION` in `sw.js` a new value so installed copies upda
 
 Third-party pieces: Pyodide 0.27.7 (MPL-2.0), pypdf (BSD), reportlab (BSD), scrypt-js (MIT, see vendor/),
 Red Hat Display (OFL, see fonts/), and the BIP-39 English word list (MIT), adapted.
+
+## Reading a paper
+
+`scan.js` reads a picture of a Medicare card, a Social Security letter or a power bill, on the phone, with no internet. Pictures and what is
+read from them are never sent anywhere. Each paper is looked at more than once: a fact that two looks don't agree on is marked "Hard to read",
+and nothing is used until the person taps "Yes, that's right". The text reader is Tesseract.js 7.0.0 (Apache 2.0, `ocr/LICENSE.txt`) with its
+English data. Tested only with made-up papers; real layouts may differ.
