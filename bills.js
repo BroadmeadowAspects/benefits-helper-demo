@@ -213,7 +213,7 @@
           ["Had this exemption before", word("bills.had_before", get(d, "bills.had_before")), "bills.had_before"], ["Sold the home before this one", word("bills.sold", get(d, "bills.sold")), "bills.sold"]],
         before: "You'll need proof of your age or disability, your deed, and last year's income papers.",
         onlineIf: (f) => f.county.toLowerCase() === "king",
-        web: ["Apply online with King County", "https://taxrelief.kingcounty.gov"], web2: ["Find my county assessor", "https://dor.wa.gov/countycontacts"],
+        web: ["Open King County's tax relief page", "https://kingcounty.gov/en/dept/assessor/buildings-and-property/property-taxes/tax-relief"], web2: ["Find my county assessor", "https://dor.wa.gov/countycontacts"],
         after: "The county works out your exact income from your papers." } },
     lifeline: { group: "phone", title: "Phone or internet discount", line: "Lifeline: up to $9.25 off each month.",
       status: (f) => {
