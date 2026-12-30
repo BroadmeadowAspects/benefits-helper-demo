@@ -73,6 +73,16 @@ async function fill(recJson, sample, key) {
   return res;
 }
 
+async function billForm(valuesJson, code) {
+  const target = `/app/tool/forms/official/${code}.pdf`;
+  try { py.FS.stat(target); } catch (e) { py.FS.mkdirTree("/app/tool/forms/official"); py.FS.writeFile(target, await getBytes(`forms/${code}.pdf`)); }
+  const res = call("bill_fill", valuesJson, code);
+  const bytes = py.FS.readFile(res.path);
+  py.FS.unlink(res.path);
+  if (res.no_match.length) throw new Error("This form has changed: " + res.no_match.slice(0, 3).join(", "));
+  return { bytes, filled: res.filled };
+}
+
 self.onmessage = async (ev) => {
   const { id, fn, args } = ev.data;
   try {
@@ -80,6 +90,7 @@ self.onmessage = async (ev) => {
     let result;
     if (fn === "ping") result = true;
     else if (fn === "fill") result = await fill(args[0], args[1], args[2]);
+    else if (fn === "billForm") result = await billForm(args[0], args[1]);
     else result = call(fn, ...(args || []));
     const transfer = fn === "fill" ? result.files.map((f) => f.bytes.buffer) : [];
     self.postMessage({ id, result }, transfer);

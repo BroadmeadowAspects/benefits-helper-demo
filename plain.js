@@ -9,7 +9,7 @@ self.MASONS = { name: "Grand Lodge of Washington", phone: "253-625-7891", addres
 
 /* Plain name and one line for each program. The rules and reasons still come from the forms tool. */
 self.PLAIN = {
-  gl_relief: ["Emergency help from the Grand Lodge", "One-time money for an urgent need, for Masons and their families."],
+  gl_relief: ["Emergency help from the Grand Lodge", "One-time money for an urgent need, for Masons, their wives and widows, and direct family."],
   msp: ["Help paying Medicare costs", "The state helps with your Medicare premium, and sometimes more."],
   extra_help: ["Lower drug costs", "Extra Help cuts what you pay for Medicare prescriptions."],
   copes: ["Paid help at home", "A caregiver helps you at home, through Apple Health (COPES)."],

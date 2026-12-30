@@ -2,7 +2,7 @@
  * It stores only the app's own files (screens, the forms engine and the blank forms). It never sees anyone's
  * answers: those are locked in the app's storage, not in this cache. The list of files is written by build.py.
  */
-const VERSION = "202612291801fix8";
+const VERSION = "3e38b2623a55";
 const FILES = [
 "./",
 "app.css",
@@ -16,10 +16,12 @@ const FILES = [
 "fonts/rhd-800.woff2",
 "forms/CMS-40B.pdf",
 "forms/CMS-L564.pdf",
+"forms/DOR-64-0002.pdf",
 "forms/DSHS-11-022.pdf",
 "forms/DSHS-14-001.pdf",
 "forms/DSHS-14-012.pdf",
 "forms/DSHS-14-151.pdf",
+"forms/FCC-5629.pdf",
 "forms/GL-RELIEF.pdf",
 "forms/HCA-18-001P.pdf",
 "forms/HCA-18-005.pdf",
