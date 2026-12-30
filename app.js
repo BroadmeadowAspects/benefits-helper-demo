@@ -584,7 +584,8 @@
         else setPath(S.doc, q.fields[0], v);
       };
     } else if (q.kind === "checklist") {
-      const cur = new Set(readValue(q).map ? readValue(q) : String(readValue(q)).split(/,\s*/));
+      const given = getPath(S.doc, q.fields[0]) === undefined && Bills.suggest(q.id, S.doc);
+      const cur = new Set(given || (readValue(q).map ? readValue(q) : String(readValue(q)).split(/,\s*/)));
       const fs = h("fieldset", {}, h("legend", { class: "sr" }, q.text));
       for (const [code, lab] of q.options || []) {
         fs.append(h("label", { class: "choice" }, h("input", { type: "checkbox", value: code, checked: cur.has(code),
@@ -600,6 +601,7 @@
       const ins = q.fields.map((f, i) => {
         const iid = id + "-" + i;
         let v = getPath(S.doc, f);
+        if (v === undefined && q.kind === "money") v = Bills.suggest(q.id, S.doc);
         const attrs = { id: iid, type: "text", value: v === undefined ? "" : String(v), "aria-describedby": desc, autocomplete: "off" };
         if (q.kind === "money" || q.kind === "number") Object.assign(attrs, { inputmode: "decimal", placeholder: q.kind === "money" ? "$" : "" });
         if (f === "bank.type") {
@@ -674,6 +676,7 @@
     }
     const v4 = q.id === "bills.ssn4" && getPath(S.doc, "bills.ssn4"), n = q.id === "bills.people" ? getPath(S.doc, "bills.people") : undefined;
     if (v4 && !/^\d{4}$/.test(v4)) return "Type just the last 4 numbers.";
+    if (q.kind === "money" && q.id.startsWith("bills.") && q.fields.some((f) => { const v = getPath(S.doc, f); return v !== undefined && !(typeof v === "number" && (v >= 0 || f === "bills.agi")); })) return "Type an amount, like 1200.";
     if (n !== undefined && !(Number.isInteger(n) && n >= 1 && n <= 20)) return "Type a number, like 2.";
     const dob = q.id === "applicant.dob" && getPath(S.doc, q.fields[0]);
     return dob && new Date(dob) > today() ? "That date is in the future. Check the year." : "";
@@ -710,7 +713,8 @@
       }
     };
     /** On lock or leaving: keep the answer unless it's a date that can't be right. */
-    const flush = () => { collect(); dropBad(q); };
+    const guess = S.bill && getPath(S.doc, q.fields[0]) === undefined && Bills.suggest(q.id, S.doc) !== undefined;
+    const flush = () => { collect(); dropBad(q); if (guess) setPath(S.doc, q.fields[0], undefined); }; // a guess counts only once they tap Next
     const move = async (dir) => {
       if (dir > 0) { collect(); const bad = problem(q, inp.el); if (bad) { err.textContent = bad; return; } a.seen[q.id] = true; } else flush();
       save();
@@ -728,7 +732,7 @@
       inp.el.querySelector('input[data-kind="date"],input[data-kind="month"]') && q.kind !== "list" ? h("p", { class: "muted small tip" }, "Just type the numbers. The slashes fill in by themselves.") : null,
       inp.el, err,
       h("div", { class: "actions" }, h("button", { class: "btn primary", type: "submit" }, "Next"), btn("Save and stop", () => move("stop"), "ghost"))),
-    { back: () => move(-1), right: speak, step: (g ? plain(g).title + ", question " : S.bill ? Bills.ITEMS[S.bill].title + ", question " : "Question ") + `${n} of ${inPart.length}`, lead, flush });
+    { back: () => move(-1), right: speak, step: (g ? plain(g).title + ", question " : S.bill ? Bills.ITEMS[S.bill].title + ", question " : "Question ") + (S.bill && (Bills.ITEMS[S.bill].form || {}).grows ? n : `${n} of ${inPart.length}`), lead, flush });
   }
   async function leaveStart() {
     if (Object.keys(recordOnly()).length && !(await confirmBox("Go back to the start? Your answers so far won't be saved."))) return goStep(steps()[0]);
@@ -895,8 +899,9 @@
     } else if (b.sheet) {
       const ids = b.sheet.ask(f, S.doc), n = ids.map((x) => S.qById[x]).filter((q) => q && !isDone(q)).length;
       const go = async () => { S.bill = key; await refresh(); goStep(nextStep(null)); };
-      body.append(btn(n ? `Answer ${n} question${n > 1 ? "s" : ""}` : b.form ? "Fill in my form" : "Get my answers ready", () => unsaved() && !S.declined ? scrKeep(go, () => scrBill(key)) : go(), "primary"),
-        h("p", { class: "muted" }, b.form ? "We fill in the official form. You sign it." : "We put your answers in one place, so you can copy them into the application."));
+      const more = b.form && b.form.more ? b.form.more(S.doc) : 0;
+      body.append(btn(n ? `Answer ${more ? "about " : ""}${n + more} question${n + more > 1 ? "s" : ""}` : b.form ? (b.form.docs.length > 1 ? "Fill in my forms" : "Fill in my form") : "Get my answers ready", () => unsaved() && !S.declined ? scrKeep(go, () => scrBill(key)) : go(), "primary"),
+        h("p", { class: "muted" }, b.form ? (b.form.docs.length > 1 ? "We fill in the official forms. You sign." : "We fill in the official form. You sign it.") : "We put your answers in one place, so you can copy them into the application."));
     } else {
       const i = b.info;
       body.append(...[h("h2", {}, "What to do"), ...i.do.map((t) => h("p", {}, t)), i.call && key !== "heating" ? tel(...i.call, "primary") : null, i.web ? ext(...i.web, i.call && key !== "heating" ? "" : "primary") : null, i.call && key === "heating" ? tel(...i.call) : null].filter(Boolean));
@@ -944,28 +949,29 @@
     const b = Bills.ITEMS[key], F = b.form, a = S.doc._app, f = billFacts(), id = "bill_" + key;
     await withEngine("Your form", async () => {
       frame("Filling in your form", h("div", {}, progressBlock(true)));
-      let file;
+      let files;
       try {
-        const r = await Engine.call("billForm", JSON.stringify(F.values(S.doc, f)), F.code);
+        const made = [];
+        for (const doc of F.docs) made.push([doc, await Engine.call("billForm", JSON.stringify(doc.values(S.doc, f)), doc.code)]);
         for (const x of goalForms(id)) await dropBlob(x.blob);
-        file = await putBlob(new Uint8Array(r.bytes), { name: F.file, kind: "form", goal: id });
-        a.forms = [...a.forms.filter((x) => x.goal !== id), file]; await saveNow();
+        files = []; for (const [doc, r] of made) files.push([doc.title, await putBlob(new Uint8Array(r.bytes), { name: doc.file, kind: "form", goal: id })]);
+        a.forms = [...a.forms.filter((x) => x.goal !== id), ...files.map((x) => x[1])]; await saveNow();
       } catch (e) {
         return frame("The form couldn't be made", h("div", {}, h("p", {}, "Your answers are fine. Try again, and if it still doesn't work, tell " + HELPER.name + "."), h("p", { class: "muted small" }, String(e.message).slice(-200)), btn("Try again", () => scrBillForm(key), "primary")), { back: () => scrBill(key) });
       }
       const miss = b.sheet.rows(S.doc, f).filter(([, v, q]) => q && S.qById[q] && (v === undefined || v === null || v === "") && !(q === "contact.email" && a.seen[q]));
       const add = (q) => { S.bill = key; refresh().then(() => { if (!S.billQs.includes(q)) S.billQs.push(q); scrQuestion({ id: q, part: "bill", q: S.qById[q] }); }); };
       const li = (n, t, ...kids) => h("li", {}, h("span", { class: "num", "aria-hidden": "true" }, String(n)), h("div", {}, h("strong", {}, t), kids));
-      const left = F.left(S.doc, f), online = !b.sheet.onlineIf || b.sheet.onlineIf(f); let n = 0;
+      const many = files.length > 1, note = F.note ? F.note(S.doc, f) : "", left = F.left(S.doc, f), online = !b.sheet.onlineIf || b.sheet.onlineIf(f); let n = 0;
       const body = h("div", {}, h("ol", { class: "todo" },
-        li(++n, "Read it over", h("div", { class: "row" }, btn("Open", () => openBlob(file), "primary", { "aria-label": "Open the form" }), btn("Print or share", () => saveBlob(file), "", { "aria-label": "Print or share the form" }))),
+        li(++n, "Read it over", note ? h("p", {}, note) : null, files.map(([t, file]) => h("div", { class: "file" }, many ? h("p", {}, t) : null, h("div", { class: "row" }, btn("Open", () => openBlob(file), "primary", { "aria-label": "Open the " + t.toLowerCase() }), btn("Print or share", () => saveBlob(file), "", { "aria-label": "Print or share the " + t.toLowerCase() }))))),
         miss.length || left.length ? li(++n, "Finish what's blank", miss.map(([l, , q]) => h("div", { class: "blank" }, h("span", {}, l), btn("Add", () => add(q), "mini", { "aria-label": "Add " + l }))), left.map(([t, link]) => [h("p", {}, t), link ? ext(...link) : null])) : null,
         li(++n, "Sign it", h("p", {}, F.sign)),
         li(++n, "Turn it in", h("p", {}, F.turnin), F.web ? ext(...F.web) : null)),
       btn(a.turnedIn[id] ? "I haven't turned it in yet" : "I've turned it in", () => { if (a.turnedIn[id]) delete a.turnedIn[id]; else a.turnedIn[id] = new Date().toISOString(); save(); scrBillGroup(b.group); }, "primary"),
       online ? btn("Apply online instead", () => scrSheet(key), "ghost") : null,
       checkedLine());
-      frame("Your form is filled in", body, { back: () => scrBill(key), hero: h("p", {}, b.title) });
+      frame(many ? "Your forms are filled in" : "Your form is filled in", body, { back: () => scrBill(key), hero: h("p", {}, b.title) });
     });
   }
   async function copyText(t) {
