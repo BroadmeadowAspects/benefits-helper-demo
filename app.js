@@ -166,7 +166,7 @@
     clearTimeout(S.idleTimer);
     S.idleTimer = setTimeout(() => lockNow(S.key ? "Locked after 10 minutes without use. Your answers are saved." : "Closed after 10 minutes without use. Nothing was saved."), IDLE_MS);
   }
-  const unsaved = () => !!(S.doc && !S.key && !S.doc._app.sample && (S.doc._app.mason || Object.keys(recordOnly()).length));
+  const unsaved = () => !!(S.doc && !S.key && !S.doc._app.sample && (Object.keys(recordOnly()).length));
   addEventListener("beforeunload", (e) => { if (unsaved()) e.preventDefault(); });
   ["pointerdown", "keydown", "input"].forEach((ev) => addEventListener(ev, poke, true));
 
@@ -211,8 +211,8 @@
   function upgrade(d) {
     const a = d._app; a.seen = a.seen || {}; a.turnedIn = a.turnedIn || {};
     const m = d.masonic || {}, st = (d.start || {}).masonic;
-    if (!a.mason && (st || m.is_member || m.widow_of_member || m.spouse_of_member)) a.mason = st === "member" || m.is_member ? "yes" : "no";
-    if (!st && (m.widow_of_member || m.spouse_of_member)) { d.start = d.start || {}; d.start.masonic = m.widow_of_member ? "widow" : "spouse"; }
+    const tie = m.is_member ? "member" : m.widow_of_member ? "widow" : m.spouse_of_member ? "spouse" : m.family_of_member ? "family" : "";
+    if (!st && tie) { d.start = d.start || {}; d.start.masonic = tie; }
     return d;
   }
 
@@ -260,7 +260,7 @@
   }
 
   // ------------------------------------------------------------------ start, set up, unlock
-  const HOUSE = '<svg aria-hidden="true" class="house" viewBox="0 40 390 290"><path d="M42 330 V170 L195 62 L348 170 V330 Z" fill="#2c3f8a"/><path d="M22 184 L195 60 L368 184" fill="none" stroke="#4a5fb3" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><path d="M195 178 L110 330 H280 Z" fill="#ffc24a" opacity="0.22"/><rect x="152" y="206" width="86" height="124" rx="6" fill="#f4e3b8"/><circle cx="222" cy="272" r="5" fill="#1c2b66"/><rect x="72" y="214" width="54" height="58" rx="4" fill="#ffc24a"/><rect x="264" y="214" width="54" height="58" rx="4" fill="#ffc24a"/><path d="M99 214 V272 M72 243 H126 M291 214 V272 M264 243 H318" stroke="#2c3f8a" stroke-width="5"/><path d="M195 150 V162" stroke="#f4e3b8" stroke-width="4"/><circle cx="195" cy="174" r="13" fill="#ffc24a"/></svg>';
+  const HOUSE = '<svg aria-hidden="true" class="house" viewBox="0 8 390 330"><path d="M195 62 L70 276 H320 Z" fill="#ffc24a" opacity="0.13"/><rect x="118" y="142" width="154" height="134" fill="#2c3f8a"/><path d="M118 142 Q195 82 272 142 Z" fill="#2c3f8a"/><g transform="translate(195 66) scale(0.98)" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M-44 6 L0 50 L44 6" stroke="#fff" stroke-width="12" stroke-linecap="butt"/><path d="M-36 6 L-32 10 M-26 16 L-22 20 M-16 26 L-12 30 M36 6 L32 10 M26 16 L22 20 M16 26 L12 30" stroke="#1c2b66" stroke-width="2.4"/><path d="M0 -46 L-30 38 M0 -46 L30 38" stroke="#ffc24a" stroke-width="9"/><circle cx="0" cy="-48" r="9" fill="#ffc24a"/><path d="M-18 -8 Q0 4 18 -8" stroke="#ffc24a" stroke-width="5"/><path d="M11 6 A12.5 12.5 0 1 0 12.5 18 H3" stroke="#ffc24a" stroke-width="5.5"/></g><path d="M150 276 V194 Q150 148 195 148 Q240 148 240 194 V276 Z" fill="#f4e3b8"/><path d="M195 150 V276" stroke="#d3bd86" stroke-width="3"/><circle cx="187" cy="222" r="4" fill="#1c2b66"/><circle cx="203" cy="222" r="4" fill="#1c2b66"/><rect x="67" y="150" width="34" height="116" fill="#f4e3b8"/><path d="M76 152 V264 M84 152 V264 M92 152 V264" stroke="#d3bd86" stroke-width="2.5"/><path d="M59 150 L65 134 H103 L109 150 Z" fill="#fff"/><rect x="59" y="264" width="50" height="12" fill="#fff"/><circle cx="84" cy="117" r="17" fill="#4a5fb3"/><path d="M67 117 H101 M84 100 Q71 117 84 134 M84 100 Q97 117 84 134" fill="none" stroke="#f4e3b8" stroke-width="2.4"/><rect x="289" y="150" width="34" height="116" fill="#f4e3b8"/><path d="M298 152 V264 M306 152 V264 M314 152 V264" stroke="#d3bd86" stroke-width="2.5"/><path d="M281 150 L287 134 H325 L331 150 Z" fill="#fff"/><rect x="281" y="264" width="50" height="12" fill="#fff"/><circle cx="306" cy="117" r="17" fill="#4a5fb3"/><path d="M289 117 H323 M306 100 Q293 117 306 134 M306 100 Q319 117 306 134" fill="none" stroke="#f4e3b8" stroke-width="2.4"/><path d="M96 276 H294 L390 338 H0 Z" fill="#fff"/><path d="M115.8 276 H135.6 L125.4 287 H102.2 Z" fill="#101a45"/><path d="M155.4 276 H175.2 L171.8 287 H148.6 Z" fill="#101a45"/><path d="M195.0 276 H214.8 L218.2 287 H195.0 Z" fill="#101a45"/><path d="M234.6 276 H254.4 L264.6 287 H241.4 Z" fill="#101a45"/><path d="M274.2 276 H294.0 L311.0 287 H287.8 Z" fill="#101a45"/><path d="M79.0 287 H102.2 L84.8 301 H57.3 Z" fill="#101a45"/><path d="M125.4 287 H148.6 L139.9 301 H112.4 Z" fill="#101a45"/><path d="M171.8 287 H195.0 L195.0 301 H167.5 Z" fill="#101a45"/><path d="M218.2 287 H241.4 L250.1 301 H222.5 Z" fill="#101a45"/><path d="M264.6 287 H287.8 L305.2 301 H277.6 Z" fill="#101a45"/><path d="M84.8 301 H112.4 L96.6 318 H63.8 Z" fill="#101a45"/><path d="M139.9 301 H167.5 L162.2 318 H129.4 Z" fill="#101a45"/><path d="M195.0 301 H222.5 L227.8 318 H195.0 Z" fill="#101a45"/><path d="M250.1 301 H277.6 L293.4 318 H260.6 Z" fill="#101a45"/><path d="M305.2 301 H332.7 L359.0 318 H326.2 Z" fill="#101a45"/><path d="M31.0 318 H63.8 L39.0 338 H0.0 Z" fill="#101a45"/><path d="M96.6 318 H129.4 L117.0 338 H78.0 Z" fill="#101a45"/><path d="M162.2 318 H195.0 L195.0 338 H156.0 Z" fill="#101a45"/><path d="M227.8 318 H260.6 L273.0 338 H234.0 Z" fill="#101a45"/><path d="M293.4 318 H326.2 L351.0 338 H312.0 Z" fill="#101a45"/><path d="M132 276 H258 V285 H132 Z M122 285 H268 V295 H122 Z M112 295 H278 V306 H112 Z" fill="#cbd3f2"/><path d="M132 285 H258 M122 295 H268" stroke="#7d8bc4" stroke-width="2"/></svg>', EMBLEM = '<svg aria-hidden="true" class="badge" width="46" height="46" viewBox="-58 -62 116 122"><g transform="translate(0 0) scale(1)" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M-44 6 L0 50 L44 6" stroke="#fff" stroke-width="12" stroke-linecap="butt"/><path d="M-36 6 L-32 10 M-26 16 L-22 20 M-16 26 L-12 30 M36 6 L32 10 M26 16 L22 20 M16 26 L12 30" stroke="#1c2b66" stroke-width="2.4"/><path d="M0 -46 L-30 38 M0 -46 L30 38" stroke="#ffc24a" stroke-width="9"/><circle cx="0" cy="-48" r="9" fill="#ffc24a"/><path d="M-18 -8 Q0 4 18 -8" stroke="#ffc24a" stroke-width="5"/><path d="M11 6 A12.5 12.5 0 1 0 12.5 18 H3" stroke="#ffc24a" stroke-width="5.5"/></g></svg>', TOOLS = ['<svg aria-hidden="true" class="tool" width="44" height="44" viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M4 16 H40 V28 H4 Z M16 16 V22 M28 16 V22 M10 16 V20 M22 16 V20 M34 16 V20"/></svg>', '<svg aria-hidden="true" class="tool" width="44" height="44" viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M8 6 H16 V28 H38 V36 H8 Z M16 12 H12 M16 18 H12 M22 28 V32 M30 28 V32"/></svg>', '<svg aria-hidden="true" class="tool" width="44" height="44" viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M4 8 L28 14 L16 28 Z M22 21 L28 27 L32 27 M31 26 L40 36"/></svg>'];
 
   async function scrStart(note) {
     const files = await Store.list();
@@ -277,26 +277,26 @@
 
   /** The front page: what this is, how it works, what it helps with. back: opened from inside the app. */
   function scrWelcome(note, back) {
-    const step = (n, t, d) => h("li", {}, h("span", { class: "num", "aria-hidden": "true" }, String(n)), h("div", {}, h("strong", {}, t), h("p", { class: "sub" }, d)));
+    const step = (n, t, d) => h("li", {}, h("span", { class: "num", "aria-hidden": "true" }, String(n + 1)), h("div", {}, h("strong", {}, t), h("p", { class: "sub" }, d)), svg(TOOLS[n]));
     const item = (t, d) => h("li", {}, h("strong", {}, t), h("span", { class: "sub" }, d));
     const body = h("div", {},
       h("h2", {}, "How it works"),
-      h("ol", { class: "todo" }, step(1, "Answer a few questions", "One at a time, in plain words. Skip any you don't know."),
-        step(2, "See what may fit", "We show the best places to start. You pick one."),
-        step(3, "Sign and turn in your form", "We fill it in, then show you where to sign and where it goes.")),
+      h("ol", { class: "todo" }, step(0, "Answer a few questions", "One at a time, in plain words. Skip any you don't know."),
+        step(1, "See what may fit", "We show the best places to start. You pick one."),
+        step(2, "Sign and turn in your form", "We fill it in, then show you where to sign and where it goes.")),
       h("h2", {}, "What it can help with"),
-      h("ul", { class: "plain" }, item("Social Security and Medicare", "Retirement, disability, SSI and Medicare costs"),
+      h("ul", { class: "plain" }, item("Masonic help", "Emergency help from the Grand Lodge, and a Masons Care case manager"),
+        item("Social Security and Medicare", "Retirement, disability, SSI and Medicare costs"),
         item("State services", "Apple Health, care at home, food and disability services"),
         item("Everyday bills", "Food, medicine, power, phone and property tax"),
-        item("Help from the Masons", "Emergency help and case managers, for Masons and their direct family"),
         item("Veterans' benefits", "VA pension and health care")),
       h("h2", {}, "Good to know"),
-      h("ul", { class: "tight" }, h("li", {}, "You don't need to be a Mason to use it."), h("li", {}, "Your answers stay on this phone. We don't see them."), h("li", {}, "This isn't a government website. Each agency makes its own decision.")),
+      h("ul", { class: "tight" }, h("li", {}, "It's for Masons, their wives and widows, and their direct family."), h("li", {}, "Your answers stay on this phone. We don't see them."), h("li", {}, "It isn't run by the government or the Grand Lodge. Each one makes its own decision.")),
       back ? null : [btn("Start", begin, "primary"), btn("Open a saved copy", scrImport, "ghost")],
       !back && !standalone() && !inFrame() ? installHint() : null);
-    frame("Find the help you may qualify for", body, { full: true, art: svg(HOUSE), back, hero: h("div", { class: "startbody" },
+    frame("Help for Masons and their families", body, { full: true, art: svg(HOUSE), back, hero: h("div", { class: "startbody" },
       note ? h("p", { class: "note", role: "status" }, note) : null,
-      h("p", {}, "Benefits Helper guides you through Social Security, state and Masonic services, and fills in the forms for you."),
+      h("p", {}, "Benefits Helper finds Masonic, Social Security and state help that may fit, and fills in the forms for you."),
       h("p", { class: "quiet" }, HELPING),
       back ? null : h("div", { class: "actions" }, btn("Start", begin, "primary"), btn("See an example first", scrSamples, "ghost"))) });
   }
@@ -455,6 +455,7 @@
 
   async function scrHome(note) {
     S.review = false; S.bill = null;
+    if (!S.doc._app.starterDone && getPath(S.doc, "start.masonic") === "none") return scrV2(); // no way around the first question
     await withEngine("Getting ready", async () => {
       await refresh();
       if (!S.changes) { try { S.changes = await loadJson("data/changes.json"); } catch (e) { S.changes = { items: [] }; } }
@@ -500,23 +501,21 @@
       body.append(row("Settings and backup", "Text size, helpers, copies", () => scrSettings()));
       if (!standalone() && !inFrame() && S.key) body.append(installHint());
       const first = getPath(S.doc, "applicant.first");
-      frame(title, body, { hello: first ? "Hello, " + first : "Hello", sign: true, hero, above: above.length ? h("ol", { class: "trail" }, above) : null, below: below.length ? h("ol", { class: "trail after" }, below) : null });
+      frame(title, body, { hello: [svg(EMBLEM), first ? "Hello, " + (getPath(S.doc, "start.masonic") === "member" ? "Brother " : "") + first : "Hello"], sign: true, hero, above: above.length ? h("ol", { class: "trail" }, above) : null, below: below.length ? h("ol", { class: "trail after" }, below) : null });
     });
   }
 
   // ------------------------------------------------------------------ the questions
-  const MASON_Q = { id: "@mason", kind: "choice", text: "Are you a Mason?", help: "", fields: ["_app.mason"], options: [["no", "No"], ["yes", "Yes"], ["what", "What is a Mason?"]] };
-  const FAMILY_Q = { id: "start.masonic", kind: "choice", text: "Is anyone in your family a Mason?", help: "Masonic help is for a Mason, his wife or widow, and his direct family line.", fields: ["start.masonic"],
-    options: [["spouse", "Yes, my husband"], ["widow", "Yes, my late husband was"], ["family", "Yes, my father, grandfather or son"], ["none", "No, or I'm not sure"]] };
+  const TIE_Q = { id: "start.masonic", kind: "choice", text: "What is your tie to the Masons?", help: "", fields: ["start.masonic"],
+    options: [["member", "I am a Mason"], ["spouse", "My husband is a Mason"], ["widow", "My late husband was a Mason"], ["family", "My father, grandfather or son is or was a Mason"], ["none", "None of these"]] };
 
   function steps() {
     const st = S.st, a = S.doc._app, seq = [];
     if (S.bill) return [...S.billQs.filter((id) => S.qById[id]).map((id) => ({ id, part: "bill", q: S.qById[id] })), { id: "@sheet", part: "sheet" }];
     const q = (id, part) => S.qById[id] && seq.push({ id, part, q: S.qById[id] });
     if (!a.starterDone) {
-      seq.push({ id: MASON_Q.id, part: "starter", q: MASON_Q });
-      if (a.mason === "what") seq.push({ id: "@about", part: "starter" });
-      if (a.mason !== "yes") seq.push({ id: FAMILY_Q.id, part: "starter", q: FAMILY_Q });
+      seq.push({ id: TIE_Q.id, part: "starter", q: TIE_Q });
+      if (getPath(S.doc, "start.masonic") === "none") return [...seq, { id: "@v2", part: "closed" }];
       st.starter.filter((id) => id !== "start.masonic").forEach((id) => q(id, "starter"));
     }
     seq.push({ id: "@results", part: "results" });
@@ -528,7 +527,7 @@
     const seq = steps();
     if (fromId === null) return seq.find((s) => s.q && !isDone(s.q)) || seq[seq.length - 1];
     const i = seq.findIndex((s) => s.id === fromId);
-    if (!S.review) return seq.slice(i + 1).find((s) => s.id === "@about" || (s.q && !isDone(s.q))) || seq.find((s) => s.q && !isDone(s.q)) || seq[seq.length - 1];
+    if (!S.review) return seq.slice(i + 1).find((s) => s.id === "@v2" || (s.q && !isDone(s.q))) || seq.find((s) => s.q && !isDone(s.q)) || seq[seq.length - 1];
     return seq[Math.min(i + 1, seq.length - 1)] || seq[0];
   }
   function prevStep(fromId) {
@@ -541,24 +540,30 @@
     if (s.id === "@results") return scrResults();
     if (s.id === "@sheet") return Bills.ITEMS[S.bill].form ? scrBillForm(S.bill) : scrSheet(S.bill);
     if (s.id === "@forms") return scrForms(S.doc._app.goal);
-    if (s.id === "@about") return scrAbout(true);
+    if (s.id === "@v2") return scrV2();
     return scrQuestion(s);
   }
 
-  /** "What is a Mason?" Nothing here is sent anywhere: the person decides whether to call. */
-  function scrAbout(inFlow) {
-    frame("What is a Mason?", h("div", {},
-      h("p", {}, "A Mason is a member of the Freemasons, a brotherhood that is hundreds of years old. In the Grand Lodge of Washington, Free and Accepted Masons, all members are men. They meet in local groups called lodges, look out for one another, and give to charity."),
-      h("p", {}, "We ask because a Mason, his wife or widow, and his direct family line (parents, children and grandchildren) can sometimes get extra help."),
-      h("p", { class: "note" }, "You don't need to be a Mason to use this app. Your answer never changes what you can get from the state or Social Security."),
-      card(h("h2", {}, "Want to know more?"),
-        h("p", {}, "Lodges in Washington welcome questions from men who may want to join. You can reach them yourself, any time:"),
-        h("p", {}, h("strong", {}, MASONS.name), h("br"), MASONS.address),
-        h("a", { class: "btn", href: "tel:" + MASONS.phone.replace(/\D/g, "") }, "Call " + MASONS.phone),
-        h("a", { class: "btn ghost", href: MASONS.web, target: "_blank", rel: "noopener" }, "Visit their website"),
-        h("p", { class: "muted small" }, "We don't share your name with them. You can find this page again in Settings.")),
-      inFlow ? btn("Next question", () => goStep(nextStep("@about")), "primary") : null), { back: () => inFlow ? goStep(prevStep("@about")) : scrSettings() });
+  /** Not a Mason and no Mason in the family: V1 stops here and points to V2. */
+  function scrV2() {
+    frame("This version is for Masons and their families", h("div", {},
+      h("p", {}, "Benefits Helper Version 2 is for everyone. It's still being built, so it can't fill in forms yet."),
+      h("a", { class: "btn primary", href: "v2/" }, "See Version 2"),
+      h("h2", { class: "gap" }, "Need help today?"),
+      h("p", {}, "The Eldercare Locator is a free government service that finds help near you."),
+      h("a", { class: "btn", href: "tel:8006771116" }, "Call 800-677-1116"),
+      btn("Change my answer", () => goStep(steps()[0]), "ghost")), { back: () => goStep(steps()[0]) });
   }
+
+  /** How to reach the Grand Lodge. Nothing here is sent anywhere: the person decides whether to call. */
+  function scrLodge() {
+    frame("Reach the Grand Lodge", h("div", {},
+      h("p", {}, h("strong", {}, MASONS.name), h("br"), MASONS.address),
+      h("a", { class: "btn primary", href: "tel:" + MASONS.phone.replace(/\D/g, "") }, "Call " + MASONS.phone),
+      h("a", { class: "btn", href: MASONS.web, target: "_blank", rel: "noopener" }, "Visit their website"),
+      h("p", { class: "muted small" }, "We don't share your name or answers with them.")), { back: () => scrSettings() });
+  }
+
 
   function readValue(q) {
     if (q.kind === "yesno") { const v = getPath(S.doc, q.fields[0]); return v === true ? "yes" : v === false ? "no" : v === "unsure" ? "unsure" : typeof v === "string" ? v : undefined; }
@@ -688,7 +693,7 @@
   }
 
   /** The reminder for helpers sits above these questions, not under them. */
-  const HELPING = "If you're helping someone, answer for them.", LEAD = { "@mason": HELPING, "start.helper": HELPING };
+  const HELPING = "If you're helping someone, answer for them.", LEAD = { "start.masonic": HELPING, "start.helper": HELPING };
 
   async function scrQuestion(s) {
     if (!s || !s.q) return goStep(s || { id: "@results" });
@@ -706,11 +711,10 @@
     const inp = inputFor(q);
     const err = h("p", { class: "err", role: "alert" });
     const collect = () => {
+      const was = getPath(S.doc, "start.masonic");
       inp.collect();
-      if (q.id === "@mason") {
-        if (a.mason === "yes") setPath(S.doc, "start.masonic", "member");
-        else if (getPath(S.doc, "start.masonic") === "member") { setPath(S.doc, "start.masonic", undefined); if (S.doc.masonic) delete S.doc.masonic.is_member; }
-      }
+      // Changing the tie clears what the old answer set.
+      if (q.id === "start.masonic" && was !== getPath(S.doc, "start.masonic") && S.doc.masonic) for (const k of ["is_member", "widow_of_member", "spouse_of_member", "family_of_member"]) delete S.doc.masonic[k];
     };
     /** On lock or leaving: keep the answer unless it's a date that can't be right. */
     const guess = S.bill && getPath(S.doc, q.fields[0]) === undefined && Bills.suggest(q.id, S.doc) !== undefined;
@@ -719,6 +723,7 @@
       if (dir > 0) { collect(); const bad = problem(q, inp.el); if (bad) { err.textContent = bad; return; } a.seen[q.id] = true; } else flush();
       save();
       await refresh();
+      if (dir === "stop" && getPath(S.doc, "start.masonic") === "none" && !a.starterDone) return scrV2();
       if (dir === "stop") return unsaved() ? scrKeep(() => scrHome(S.key ? "Saved. You can pick up here any time." : ""), () => scrQuestion(s)) : scrHome(S.key ? "Saved. You can pick up here any time." : "");
       const t = dir > 0 ? nextStep(s.id) : prevStep(s.id);
       if (!t && S.bill) return scrBill(S.bill);
@@ -807,7 +812,7 @@
   }
 
   async function makeForms(key) {
-    const a = S.doc._app, res = await Engine.call("fill", JSON.stringify(recordOnly()), a.sample, key);
+    const a = S.doc._app, res = await Engine.call("fill", JSON.stringify({ ...recordOnly(), _app: { gates: a.gates, seen: a.seen } }), a.sample, key);
     for (const f of a.forms.filter((x) => x.goal === key)) await dropBlob(f.blob);
     const list = [];
     for (const f of res.files) list.push(await putBlob(new Uint8Array(f.bytes), { name: f.name, kind: "form", goal: key }));
@@ -833,7 +838,7 @@
       const signed = main1.map((f) => formTitle(f.name)).filter((t) => t.signers);
       const li = (n, t, ...kids) => h("li", {}, h("span", { class: "num", "aria-hidden": "true" }, String(n)), h("div", {}, h("strong", {}, t), kids));
       const body = h("div", {}, h("ol", { class: "todo" },
-        li(1, "Read it over", main1.map((f) => h("div", { class: "file" }, many ? h("p", {}, formTitle(f.name).title) : null, h("div", { class: "row" }, btn("Open", () => openBlob(f), "primary", { "aria-label": "Open " + formTitle(f.name).title }), btn("Print or share", () => saveBlob(f), "", { "aria-label": "Print or share " + formTitle(f.name).title }))))),
+        li(1, "Read it over", h("p", {}, "We left a box blank if you skipped the question or weren't sure. Fill those in by hand."), main1.map((f) => h("div", { class: "file" }, many ? h("p", {}, formTitle(f.name).title) : null, h("div", { class: "row" }, btn("Open", () => openBlob(f), "primary", { "aria-label": "Open " + formTitle(f.name).title }), btn("Print or share", () => saveBlob(f), "", { "aria-label": "Print or share " + formTitle(f.name).title }))))),
         signed.length ? li(2, "Sign it", h("p", {}, "We left every signature and date blank."), signed.map((t) => h("p", { class: "sub" }, many ? t.title + ": " : "Who signs: ", t.signers))) : null,
         li(signed.length ? 3 : 2, "Turn it in", main1.map((f) => formTitle(f.name)).filter((t) => t.submit).map((t) => h("p", { class: "sub" }, many ? h("strong", {}, t.title + ": ") : null, withPhones(t.submit))))),
       btn("I've turned it in", () => { a.turnedIn[key] = new Date().toISOString(); if (a.goal === key) a.goal = null; save(); scrHome("Well done. That one is turned in."); }, "primary"),
@@ -1336,7 +1341,7 @@
       body.append(card(h("label", { for: "fname" }, "Name of this file"), h("p", { class: "muted" }, "It shows before the file is unlocked, so don't use a full name."), name,
         btn("Change the name", async () => { const v = name.value.trim(); if (!v) return; S.file.label = S.file.row.label = v; await Store.put(S.file.row); announce("Name changed."); scrSettings(); })));
     } else if (!S.doc._app.sample) body.append(card(h("h2", {}, "Backup"), h("p", {}, "Your answers aren't saved yet."), btn("Save my answers", () => scrKeep(() => scrSettings(), () => scrSettings()), "primary")));
-    body.append(row("My first answers", "Look them over or change them", () => { S.doc._app.starterDone = false; S.review = true; refresh().then(() => goStep(steps()[0])); }), row("About this app", "What it does and how it works", () => scrWelcome(null, () => scrSettings())), row("What is a Mason?", "And how to reach a lodge", () => scrAbout(false)));
+    body.append(row("My first answers", "Look them over or change them", () => { S.doc._app.starterDone = false; S.review = true; refresh().then(() => goStep(steps()[0])); }), row("About this app", "What it does and how it works", () => scrWelcome(null, () => scrSettings())), row("Reach the Grand Lodge", "Phone, address and website", () => scrLodge()));
     body.append(h("p", { class: "muted small" }, "Not built yet: Face ID, automatic cloud backup and phone notifications."));
     if (S.key) body.append(btn("Remove this file from this phone", async () => {
       if (!(await confirmBox(`Remove “${S.file.label}” from this phone? Without a saved copy, it can't be brought back.`))) return;

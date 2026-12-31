@@ -127,3 +127,11 @@ input[aria-invalid=true]{border-color:var(--bad)}.tip{margin-bottom:.7rem}
 @keyframes slide{to{transform:translateX(186%)}}
 @media (prefers-reduced-motion:reduce){.busybar i{animation:none;width:100%}}
 [hidden]{display:none!important}
+
+/* V1: lodge look */
+.top::after{content:"";display:block;height:1.2rem;margin:1.5rem -1.5rem -1.5rem;background:repeating-conic-gradient(#fff 0 25%,#101a45 0 50%) 0 0/1.2rem 1.2rem}
+.start .house{max-width:24rem;max-height:max(9rem,calc(56vh - 14rem))}
+.hello{flex:1 1 0;display:inline-flex;align-items:center;gap:.7rem}.badge{flex:none}
+.tool{flex:none;color:var(--link);opacity:.9}
+.gap{margin-top:1.6rem}
+@media print{.top::after{display:none}}

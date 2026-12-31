@@ -1,6 +1,6 @@
 # Benefits Helper V2: for everyone
 
-Same goal as V1: help people find the benefits they've earned and get the forms filled in. V2 is for everyone, not only Masons.
+Same goal as V1: help people find the benefits they've earned and get the forms filled in. V2 is for everyone, Masons included. V1 is only for Masons and their families, and sends everyone else here.
 
 **Stage:** design only (started December 30, 2026). The page in this folder explains V2. It does not read papers or fill in forms.
 

@@ -1,1 +1,766 @@
-[{"id": "sample_wheelchair", "label": "Sam, 41", "note": "Spinal cord injury, uses a power wheelchair, works part-time", "record": {"start": {"helper": "client", "marital": "single", "masonic": "none", "medicare": "none", "income_band": "under_1000", "savings_band": "2000_20000", "daily_help": "yes", "disability": "physical", "disability_checks": "none", "apple_health": "no", "military": "no", "urgent": "no", "legal": "none"}, "applicant": {"first": "Sam", "middle": "Lee", "last": "Testrow", "ssn": "900-55-0011", "dob": "04/02/1985", "birth_place": "Yakima, Washington", "sex": "Male", "us_citizen": true, "wa_resident": true}, "contact": {"street": "77 Sample Court", "apt": "Unit 104", "city": "Redmond", "state": "WA", "zip": "98052", "county": "King", "phone": "425-555-0144", "email": "sam.testrow@example.com", "preferred": "text"}, "marital_status": "single", "ss": {"receiving": false}, "medicare": {"has_part_a": false, "has_part_b": false}, "disability": {"condition": "Spinal cord injury, C5-C6 (quadriplegia), from a fall in March 2023; chronic nerve pain; neurogenic bladder", "onset_age": 37, "expected_12mo": true, "stopped_work_date": "03/14/2023", "applied_before": "never", "medicines": "Baclofen (spasms), oxybutynin (bladder), gabapentin (nerve pain)", "equipment": "power_chair, lift", "wants_work": true}, "providers": [{"name": "Example Rehabilitation Clinic", "address": "100 Placeholder Way, Seattle WA", "phone": "206-555-0101", "last_seen": "11/2026", "what_for": "Spinal cord injury follow-up"}, {"name": "Sample Family Medicine", "address": "200 Test Street, Redmond WA", "phone": "425-555-0102", "last_seen": "10/2026", "what_for": "Primary care"}], "work": {"working_now": true, "monthly_earnings_now": 900, "worked_5_of_10": true, "earnings_last_year": 10800, "earnings_this_year": 10800}, "employers": [{"name": "Placeholder Software LLC", "city": "Bellevue", "state": "WA", "phone": "425-555-0103", "began": "06/2024", "who": "Sam Testrow", "gross_amount": 900, "pay_frequency": "monthly", "job_title": "Software tester (part-time, from home)", "business_type": "Software company"}], "income": [{"type": "Paycheck (part-time, from home)", "who": "Sam", "monthly_gross": 900}], "assets": [{"type": "Checking", "owner": "Sam", "location": "Sample Credit Union", "value": 3500}], "money": {"has_able": false}, "care": {"adl_help": "bathing, dressing, toileting, transferring, bed mobility", "services_wanted": "in_home", "has_unpaid_caregiver": true, "caregiver_name": "Riley Testrow", "caregiver_relationship": "sister", "caregiver_wants_pay": true}, "food": {"has_basic_food": false}, "housing": {"situation": "rent", "behind": false, "fits_needs": "changes", "rent": 1450}, "transport": {"bus": "no"}, "legal": {"poa_finance": false, "poa_health": false, "directive": false, "guardian": false}, "decision": {"help_needed": "no", "payee": false, "money_help": false}, "military": {"served": false, "spouse_served": false}}}, {"id": "sample_dd", "label": "Jordan, 19", "note": "Autism and intellectual disability, lives with a parent", "record": {"start": {"helper": "parent", "marital": "single", "masonic": "family", "medicare": "none", "income_band": "under_1000", "savings_band": "under_2000", "daily_help": "yes", "disability": "developmental", "disability_checks": "none", "apple_health": "unsure", "military": "no", "urgent": "no", "legal": "none"}, "applicant": {"first": "Jordan", "last": "Testcase", "ssn": "900-55-0021", "dob": "03/15/2007", "birth_place": "Seattle, Washington", "us_citizen": true, "wa_resident": true}, "contact": {"street": "15 Example Lane", "city": "Seattle", "state": "WA", "zip": "98144", "county": "King", "phone": "206-555-0155"}, "helper": {"name": "Morgan Testcase", "relationship": "parent", "phone": "206-555-0156", "call_first": "helper"}, "marital_status": "single", "ss": {"receiving": false}, "disability": {"condition": "Autism and an intellectual disability, diagnosed at age 3.", "onset_age": 0, "expected_12mo": true, "applied_before": "never", "medicines": "None daily", "parent_benefits": true, "parent_name": "Father, passed away in 2021", "wants_work": true}, "providers": [{"name": "Sample Children's Clinic", "address": "300 Fictional Blvd, Seattle WA", "phone": "206-555-0104", "last_seen": "09/2026", "what_for": "Primary care and autism follow-up"}], "work": {"working_now": false}, "money": {"has_able": false}, "dda": {"is_client": "no", "diagnosis": "autism, intellectual", "before_18": true, "records": "diag_letter, school", "test_recent": false, "lives": "family", "wants": "respite, job, community"}, "care": {"adl_help": "bathing, medication, dressing", "has_unpaid_caregiver": true, "caregiver_name": "Morgan Testcase", "caregiver_relationship": "parent", "caregiver_wants_pay": true, "services_wanted": "in_home"}, "masonic": {"family_of_member": true, "member_name": "Grandfather (made up)"}, "food": {"has_basic_food": false}, "housing": {"situation": "family", "behind": false}, "transport": {"bus": "sometimes", "reduced_fare": false}, "legal": {"poa_finance": false, "poa_health": false, "directive": false, "guardian": false}, "decision": {"help_needed": "some", "sdm": false, "payee": false, "money_help": true}, "military": {"served": false, "spouse_served": false}, "income": [{"type": "No income of their own", "who": "Jordan", "monthly_gross": 0}], "assets": [{"type": "Savings", "owner": "Jordan", "location": "Sample Credit Union", "value": 300}]}}, {"id": "sample_child", "label": "Casey, 10", "note": "Cerebral palsy and seizures, a parent is helping", "record": {"start": {"helper": "parent", "marital": "single", "masonic": "none", "medicare": "none", "income_band": "under_1000", "savings_band": "under_2000", "daily_help": "yes", "disability": "both", "disability_checks": "none", "apple_health": "yes", "military": "no", "urgent": "no", "legal": "none"}, "applicant": {"first": "Casey", "last": "Testchild", "ssn": "900-55-0031", "dob": "05/10/2016", "birth_place": "Tacoma, Washington", "us_citizen": true, "wa_resident": true}, "helper": {"name": "Pat Testchild", "relationship": "parent", "phone": "253-555-0177", "call_first": "helper"}, "contact": {"street": "12 Example Lane", "city": "Tacoma", "state": "WA", "zip": "98402", "county": "Pierce", "phone": "253-555-0177", "email": "pat.testchild@example.com"}, "marital_status": "single", "disability": {"condition": "Cerebral palsy (spastic diplegia); seizures; speech delay", "onset_age": 0, "expected_12mo": true, "applied_before": "never", "medicines": "Levetiracetam (seizures); baclofen (muscle tightness)", "equipment": "walker, aac"}, "providers": [{"name": "Example Children's Hospital Neurology", "address": "500 Sample Ave, Tacoma WA", "phone": "253-555-0105", "last_seen": "12/2026", "what_for": "Seizures and cerebral palsy"}, {"name": "Placeholder Pediatrics", "address": "600 Test Road, Tacoma WA", "phone": "253-555-0106", "last_seen": "11/2026", "what_for": "Primary care"}], "work": {"working_now": false}, "income": [], "assets": [{"type": "Savings", "owner": "Casey", "location": "Sample Credit Union", "value": 150}], "dda": {"is_client": "applied", "diagnosis": "cp, epilepsy", "before_18": true, "lives": "family", "wants": "respite, therapy"}, "care": {"adl_help": "bathing, dressing, toileting, transferring", "has_unpaid_caregiver": true, "caregiver_name": "Pat Testchild", "caregiver_relationship": "parent", "services_wanted": "in_home"}, "military": {"served": false, "spouse_served": false}}}, {"id": "sample_widow", "label": "Dorothy, 79", "note": "Widow of a Mason, needs help at home", "record": {"applicant": {"first": "Dorothy", "middle": "Mae", "last": "Example", "birth_name": "Dorothy Mae Sample", "ssn": "900-55-0003", "dob": "05/09/1947", "birth_place": "Wenatchee, Washington", "sex": "Female", "us_citizen": true, "wa_resident": true, "railroad_5yrs": false}, "contact": {"street": "42 Fictional Avenue", "apt": "Apt 3", "city": "Spokane", "state": "WA", "zip": "99201", "county": "Spokane", "phone": "509-555-0177", "email": ""}, "marital_status": "widowed", "spouse": {"first": "Walter", "middle": "James", "last": "Example", "ssn": "900-55-0004", "dob": "01/30/1944", "sex": "Male", "marriage_date": "09/12/1966", "marriage_place": "Wenatchee, WA", "performed_by_official": true, "date_of_death": "03/03/2025", "place_of_death": "Spokane, WA", "permanent_home_state": "Washington", "living_together_at_death": true, "earnings_year_of_death": 0, "is_mason": true}, "children": [{"name": "Robert Example", "dob": "07/21/1970", "relationship": "son", "under_18_or_disabled": false}], "employers": [], "work": {"covered_every_year_since_1978": false, "years_without": "1978-1990", "earnings_last_year": 0, "earnings_this_year": 0}, "ss": {"receiving": true, "start_choice": "earliest"}, "medicare": {"number": "1EG4TE5MK74", "has_part_a": true, "has_part_b": true}, "income": [{"type": "Social Security", "who": "Dorothy M. Example", "monthly_gross": 1050}], "assets": [{"type": "Checking account", "owner": "Dorothy M. Example", "location": "Example Bank", "value": 1600}, {"type": "Prepaid funeral plan", "owner": "Dorothy M. Example", "location": "Example Funeral Home", "value": 6000}], "vehicles": [], "housing": {"rent": 875}, "medical": {"premiums_monthly": 202.9, "unpaid_bills_3mo": false}, "home": {"owns": false}, "care": {"adl_help": "bathing, dressing, medication reminders, toileting at night", "has_unpaid_caregiver": true, "caregiver_name": "Robert Example", "caregiver_relationship": "son", "caregiver_wants_pay": true, "services_wanted": "in_home"}, "military": {"served": false}, "bank": {"name": "Example Bank", "routing": "000000000", "account": "0000987654", "type": "checking"}, "masonic": {"is_member": false, "widow_of_member": true, "member_name": "Walter J. Example, Example Lodge No. 999", "member_number": "", "other_bodies": "Order of the Eastern Star (fictional chapter)", "other_orgs": "Example Community Church"}, "legal": {"poa_finance": true, "poa_health": false, "directive": false, "polst": false, "will": true, "guardian": false}, "rep": {"designate": true, "receive_notices": true, "has_poa": true, "name": "Robert Example (son)", "phone": "509-555-0178", "email": "robert.example@example.com", "address": "88 Placeholder Road, Spokane, WA 99203"}, "navigator": {"name": "Lodge Benefits Navigator (placeholder name)", "address": "PO Box 0000, Issaquah, WA 98027", "phone": "425-555-0100"}, "voter": {"register": false}, "relief": {"enough_food_7_days": true, "housing_at_risk": true, "chronic_condition": true, "other_conditions": "Furnace failed Dec 10; using space heaters", "request": "Help paying to repair or replace the furnace in my rented unit's share, plus one month's rent ($875) while Robert's paid caregiver hours are being approved. Landlord quote and repair estimate attached.", "amount": 1675, "used_family_loans": true, "used_agencies": true, "used_other": "Spokane utility assistance (fictional)"}, "expenses": [{"name": "Electric and heat", "monthly_cost": 160}, {"name": "Food", "monthly_cost": 300}, {"name": "Phone", "monthly_cost": 45}, {"name": "Medicine copays", "monthly_cost": 38}]}}, {"id": "sample_brother", "label": "Harold, 66", "note": "A Mason about to retire, married", "record": {"applicant": {"first": "Harold", "middle": "Edwin", "last": "Testman", "ssn": "900-55-0001", "dob": "08/20/1960", "birth_place": "Yakima, Washington", "sex": "Male", "us_citizen": true, "wa_resident": true, "unable_to_work": false, "railroad_5yrs": false}, "contact": {"street": "100 Sample Street", "city": "Ellensburg", "state": "WA", "zip": "98926", "county": "Kittitas", "phone": "509-555-0142", "cell": "509-555-0143", "email": "harold.testman@example.com"}, "marital_status": "married_together", "spouse": {"first": "Margaret", "middle": "Ann", "last": "Testman", "maiden_name": "Example", "ssn": "900-55-0002", "dob": "02/11/1962", "sex": "Female", "us_citizen": true, "marriage_date": "06/16/1984", "marriage_place": "Ellensburg, WA", "performed_by_official": true, "receiving_ss": true}, "prior_marriages": [], "children": [{"name": "Daniel Testman", "dob": "04/02/1988", "relationship": "son", "under_18_or_disabled": false}], "employers": [{"name": "Kittitas Valley Irrigation Co. (fictional)", "address": "500 Canal Road", "city": "Ellensburg", "state": "WA", "zip": "98926", "phone": "509-555-0190", "began": "03/1995", "ended": "11/2026"}], "work": {"covered_every_year_since_1978": true, "earnings_last_year": 68400, "earnings_this_year": 61200, "self_employed": false, "wa_cares_years": 4}, "ss": {"receiving": false, "start_choice": "full_retirement_age", "enroll_part_b": false, "file_ssi": false}, "medicare": {"number": "1EG4TE5MK73", "has_part_a": true, "has_part_b": false, "group_health_since_65": true, "coverage_through_spouse": false, "gh_employer_index": 1, "gh_work_start": "03/1995", "gh_work_end": "11/2026", "gh_cov_start": "03/1995", "gh_cov_end": "11/2026", "intl_volunteer": false, "required_by_other": false, "part_b_start": "enroll_month"}, "income": [{"type": "Retirement or Pension", "who": "Harold E. Testman", "monthly_gross": 2100}, {"type": "Social Security", "who": "Margaret A. Testman", "monthly_gross": 1150}], "assets": [{"type": "Checking account", "owner": "Harold and Margaret", "location": "Example Credit Union", "value": 8200}, {"type": "IRA", "owner": "Harold E. Testman", "location": "Example Brokerage", "value": 96000}, {"type": "House, including the one you live in", "owner": "Harold and Margaret", "location": "Ellensburg", "value": 410000}], "vehicles": [{"year": 2017, "make": "Ford", "model": "F-150", "amount_owed": 0}], "home": {"owns": true, "address": "100 Sample Street, Ellensburg, WA 98926", "value": 410000, "loan_owed": 0}, "military": {"served": true, "branch": "U.S. Army Reserve", "entry_date": "11/05/1990", "separation_date": "06/28/1991", "discharge": "Honorable", "has_dd214": true}, "bank": {"name": "Example Credit Union", "routing": "000000000", "account": "0000123456", "type": "checking"}, "masonic": {"is_member": true, "lodge_name": "Example", "lodge_number": "999", "years_member": 22, "member_number": "000000", "other_bodies": "Scottish Rite (fictional valley)"}, "legal": {"poa_finance": true, "poa_health": true, "directive": false, "polst": false, "will": true, "guardian": false}, "care": {"adl_help": "", "has_unpaid_caregiver": false, "services_wanted": "none"}, "navigator": {"name": "Lodge Benefits Navigator (placeholder name)", "address": "PO Box 0000, Issaquah, WA 98027", "phone": "425-555-0100"}, "rep": {"designate": false}}}]
+[
+ {
+  "id": "sample_wheelchair",
+  "label": "Sam, 41",
+  "note": "A Mason's son. Spinal cord injury, works part-time",
+  "record": {
+   "start": {
+    "helper": "client",
+    "marital": "single",
+    "masonic": "family",
+    "medicare": "none",
+    "income_band": "under_1000",
+    "savings_band": "2000_20000",
+    "daily_help": "yes",
+    "disability": "physical",
+    "disability_checks": "none",
+    "apple_health": "no",
+    "military": "no",
+    "urgent": "no",
+    "legal": "none"
+   },
+   "applicant": {
+    "first": "Sam",
+    "middle": "Lee",
+    "last": "Testrow",
+    "ssn": "900-55-0011",
+    "dob": "04/02/1985",
+    "birth_place": "Yakima, Washington",
+    "sex": "Male",
+    "us_citizen": true,
+    "wa_resident": true
+   },
+   "contact": {
+    "street": "77 Sample Court",
+    "apt": "Unit 104",
+    "city": "Redmond",
+    "state": "WA",
+    "zip": "98052",
+    "county": "King",
+    "phone": "425-555-0144",
+    "email": "sam.testrow@example.com",
+    "preferred": "text"
+   },
+   "marital_status": "single",
+   "ss": {
+    "receiving": false
+   },
+   "medicare": {
+    "has_part_a": false,
+    "has_part_b": false
+   },
+   "disability": {
+    "condition": "Spinal cord injury, C5-C6 (quadriplegia), from a fall in March 2023; chronic nerve pain; neurogenic bladder",
+    "onset_age": 37,
+    "expected_12mo": true,
+    "stopped_work_date": "03/14/2023",
+    "applied_before": "never",
+    "medicines": "Baclofen (spasms), oxybutynin (bladder), gabapentin (nerve pain)",
+    "equipment": "power_chair, lift",
+    "wants_work": true
+   },
+   "providers": [
+    {
+     "name": "Example Rehabilitation Clinic",
+     "address": "100 Placeholder Way, Seattle WA",
+     "phone": "206-555-0101",
+     "last_seen": "11/2026",
+     "what_for": "Spinal cord injury follow-up"
+    },
+    {
+     "name": "Sample Family Medicine",
+     "address": "200 Test Street, Redmond WA",
+     "phone": "425-555-0102",
+     "last_seen": "10/2026",
+     "what_for": "Primary care"
+    }
+   ],
+   "work": {
+    "working_now": true,
+    "monthly_earnings_now": 900,
+    "worked_5_of_10": true,
+    "earnings_last_year": 10800,
+    "earnings_this_year": 10800
+   },
+   "employers": [
+    {
+     "name": "Placeholder Software LLC",
+     "city": "Bellevue",
+     "state": "WA",
+     "phone": "425-555-0103",
+     "began": "06/2024",
+     "who": "Sam Testrow",
+     "gross_amount": 900,
+     "pay_frequency": "monthly",
+     "job_title": "Software tester (part-time, from home)",
+     "business_type": "Software company"
+    }
+   ],
+   "income": [
+    {
+     "type": "Paycheck (part-time, from home)",
+     "who": "Sam",
+     "monthly_gross": 900
+    }
+   ],
+   "assets": [
+    {
+     "type": "Checking",
+     "owner": "Sam",
+     "location": "Sample Credit Union",
+     "value": 3500
+    }
+   ],
+   "money": {
+    "has_able": false
+   },
+   "care": {
+    "adl_help": "bathing, dressing, toileting, transferring, bed mobility",
+    "services_wanted": "in_home",
+    "has_unpaid_caregiver": true,
+    "caregiver_name": "Riley Testrow",
+    "caregiver_relationship": "sister",
+    "caregiver_wants_pay": true
+   },
+   "food": {
+    "has_basic_food": false
+   },
+   "housing": {
+    "situation": "rent",
+    "behind": false,
+    "fits_needs": "changes",
+    "rent": 1450
+   },
+   "transport": {
+    "bus": "no"
+   },
+   "legal": {
+    "poa_finance": false,
+    "poa_health": false,
+    "directive": false,
+    "guardian": false
+   },
+   "decision": {
+    "help_needed": "no",
+    "payee": false,
+    "money_help": false
+   },
+   "military": {
+    "served": false,
+    "spouse_served": false
+   },
+   "masonic": {
+    "family_of_member": true,
+    "member_name": "Father (made up)"
+   }
+  }
+ },
+ {
+  "id": "sample_dd",
+  "label": "Jordan, 19",
+  "note": "A Mason's grandchild. Autism, lives with a parent",
+  "record": {
+   "start": {
+    "helper": "parent",
+    "marital": "single",
+    "masonic": "family",
+    "medicare": "none",
+    "income_band": "under_1000",
+    "savings_band": "under_2000",
+    "daily_help": "yes",
+    "disability": "developmental",
+    "disability_checks": "none",
+    "apple_health": "unsure",
+    "military": "no",
+    "urgent": "no",
+    "legal": "none"
+   },
+   "applicant": {
+    "first": "Jordan",
+    "last": "Testcase",
+    "ssn": "900-55-0021",
+    "dob": "03/15/2007",
+    "birth_place": "Seattle, Washington",
+    "us_citizen": true,
+    "wa_resident": true
+   },
+   "contact": {
+    "street": "15 Example Lane",
+    "city": "Seattle",
+    "state": "WA",
+    "zip": "98144",
+    "county": "King",
+    "phone": "206-555-0155"
+   },
+   "helper": {
+    "name": "Morgan Testcase",
+    "relationship": "parent",
+    "phone": "206-555-0156",
+    "call_first": "helper"
+   },
+   "marital_status": "single",
+   "ss": {
+    "receiving": false
+   },
+   "disability": {
+    "condition": "Autism and an intellectual disability, diagnosed at age 3.",
+    "onset_age": 0,
+    "expected_12mo": true,
+    "applied_before": "never",
+    "medicines": "None daily",
+    "parent_benefits": true,
+    "parent_name": "Father, passed away in 2021",
+    "wants_work": true
+   },
+   "providers": [
+    {
+     "name": "Sample Children's Clinic",
+     "address": "300 Fictional Blvd, Seattle WA",
+     "phone": "206-555-0104",
+     "last_seen": "09/2026",
+     "what_for": "Primary care and autism follow-up"
+    }
+   ],
+   "work": {
+    "working_now": false
+   },
+   "money": {
+    "has_able": false
+   },
+   "dda": {
+    "is_client": "no",
+    "diagnosis": "autism, intellectual",
+    "before_18": true,
+    "records": "diag_letter, school",
+    "test_recent": false,
+    "lives": "family",
+    "wants": "respite, job, community"
+   },
+   "care": {
+    "adl_help": "bathing, medication, dressing",
+    "has_unpaid_caregiver": true,
+    "caregiver_name": "Morgan Testcase",
+    "caregiver_relationship": "parent",
+    "caregiver_wants_pay": true,
+    "services_wanted": "in_home"
+   },
+   "masonic": {
+    "family_of_member": true,
+    "member_name": "Grandfather (made up)"
+   },
+   "food": {
+    "has_basic_food": false
+   },
+   "housing": {
+    "situation": "family",
+    "behind": false
+   },
+   "transport": {
+    "bus": "sometimes",
+    "reduced_fare": false
+   },
+   "legal": {
+    "poa_finance": false,
+    "poa_health": false,
+    "directive": false,
+    "guardian": false
+   },
+   "decision": {
+    "help_needed": "some",
+    "sdm": false,
+    "payee": false,
+    "money_help": true
+   },
+   "military": {
+    "served": false,
+    "spouse_served": false
+   },
+   "income": [
+    {
+     "type": "No income of their own",
+     "who": "Jordan",
+     "monthly_gross": 0
+    }
+   ],
+   "assets": [
+    {
+     "type": "Savings",
+     "owner": "Jordan",
+     "location": "Sample Credit Union",
+     "value": 300
+    }
+   ]
+  }
+ },
+ {
+  "id": "sample_child",
+  "label": "Casey, 10",
+  "note": "A Mason's grandchild. Cerebral palsy, a parent is helping",
+  "record": {
+   "start": {
+    "helper": "parent",
+    "marital": "single",
+    "masonic": "family",
+    "medicare": "none",
+    "income_band": "under_1000",
+    "savings_band": "under_2000",
+    "daily_help": "yes",
+    "disability": "both",
+    "disability_checks": "none",
+    "apple_health": "yes",
+    "military": "no",
+    "urgent": "no",
+    "legal": "none"
+   },
+   "applicant": {
+    "first": "Casey",
+    "last": "Testchild",
+    "ssn": "900-55-0031",
+    "dob": "05/10/2016",
+    "birth_place": "Tacoma, Washington",
+    "us_citizen": true,
+    "wa_resident": true
+   },
+   "helper": {
+    "name": "Pat Testchild",
+    "relationship": "parent",
+    "phone": "253-555-0177",
+    "call_first": "helper"
+   },
+   "contact": {
+    "street": "12 Example Lane",
+    "city": "Tacoma",
+    "state": "WA",
+    "zip": "98402",
+    "county": "Pierce",
+    "phone": "253-555-0177",
+    "email": "pat.testchild@example.com"
+   },
+   "marital_status": "single",
+   "disability": {
+    "condition": "Cerebral palsy (spastic diplegia); seizures; speech delay",
+    "onset_age": 0,
+    "expected_12mo": true,
+    "applied_before": "never",
+    "medicines": "Levetiracetam (seizures); baclofen (muscle tightness)",
+    "equipment": "walker, aac"
+   },
+   "providers": [
+    {
+     "name": "Example Children's Hospital Neurology",
+     "address": "500 Sample Ave, Tacoma WA",
+     "phone": "253-555-0105",
+     "last_seen": "12/2026",
+     "what_for": "Seizures and cerebral palsy"
+    },
+    {
+     "name": "Placeholder Pediatrics",
+     "address": "600 Test Road, Tacoma WA",
+     "phone": "253-555-0106",
+     "last_seen": "11/2026",
+     "what_for": "Primary care"
+    }
+   ],
+   "work": {
+    "working_now": false
+   },
+   "income": [],
+   "assets": [
+    {
+     "type": "Savings",
+     "owner": "Casey",
+     "location": "Sample Credit Union",
+     "value": 150
+    }
+   ],
+   "dda": {
+    "is_client": "applied",
+    "diagnosis": "cp, epilepsy",
+    "before_18": true,
+    "lives": "family",
+    "wants": "respite, therapy"
+   },
+   "care": {
+    "adl_help": "bathing, dressing, toileting, transferring",
+    "has_unpaid_caregiver": true,
+    "caregiver_name": "Pat Testchild",
+    "caregiver_relationship": "parent",
+    "services_wanted": "in_home"
+   },
+   "military": {
+    "served": false,
+    "spouse_served": false
+   },
+   "masonic": {
+    "family_of_member": true,
+    "member_name": "Grandfather (made up)"
+   }
+  }
+ },
+ {
+  "id": "sample_widow",
+  "label": "Dorothy, 79",
+  "note": "Widow of a Mason, needs help at home",
+  "record": {
+   "applicant": {
+    "first": "Dorothy",
+    "middle": "Mae",
+    "last": "Example",
+    "birth_name": "Dorothy Mae Sample",
+    "ssn": "900-55-0003",
+    "dob": "05/09/1947",
+    "birth_place": "Wenatchee, Washington",
+    "sex": "Female",
+    "us_citizen": true,
+    "wa_resident": true,
+    "railroad_5yrs": false
+   },
+   "contact": {
+    "street": "42 Fictional Avenue",
+    "apt": "Apt 3",
+    "city": "Spokane",
+    "state": "WA",
+    "zip": "99201",
+    "county": "Spokane",
+    "phone": "509-555-0177",
+    "email": ""
+   },
+   "marital_status": "widowed",
+   "spouse": {
+    "first": "Walter",
+    "middle": "James",
+    "last": "Example",
+    "ssn": "900-55-0004",
+    "dob": "01/30/1944",
+    "sex": "Male",
+    "marriage_date": "09/12/1966",
+    "marriage_place": "Wenatchee, WA",
+    "performed_by_official": true,
+    "date_of_death": "03/03/2025",
+    "place_of_death": "Spokane, WA",
+    "permanent_home_state": "Washington",
+    "living_together_at_death": true,
+    "earnings_year_of_death": 0,
+    "is_mason": true
+   },
+   "children": [
+    {
+     "name": "Robert Example",
+     "dob": "07/21/1970",
+     "relationship": "son",
+     "under_18_or_disabled": false
+    }
+   ],
+   "employers": [],
+   "work": {
+    "covered_every_year_since_1978": false,
+    "years_without": "1978-1990",
+    "earnings_last_year": 0,
+    "earnings_this_year": 0
+   },
+   "ss": {
+    "receiving": true,
+    "start_choice": "earliest"
+   },
+   "medicare": {
+    "number": "1EG4TE5MK74",
+    "has_part_a": true,
+    "has_part_b": true
+   },
+   "income": [
+    {
+     "type": "Social Security",
+     "who": "Dorothy M. Example",
+     "monthly_gross": 1050
+    }
+   ],
+   "assets": [
+    {
+     "type": "Checking account",
+     "owner": "Dorothy M. Example",
+     "location": "Example Bank",
+     "value": 1600
+    },
+    {
+     "type": "Prepaid funeral plan",
+     "owner": "Dorothy M. Example",
+     "location": "Example Funeral Home",
+     "value": 6000
+    }
+   ],
+   "vehicles": [],
+   "housing": {
+    "rent": 875
+   },
+   "medical": {
+    "premiums_monthly": 202.9,
+    "unpaid_bills_3mo": false
+   },
+   "home": {
+    "owns": false
+   },
+   "care": {
+    "adl_help": "bathing, dressing, medication reminders, toileting at night",
+    "has_unpaid_caregiver": true,
+    "caregiver_name": "Robert Example",
+    "caregiver_relationship": "son",
+    "caregiver_wants_pay": true,
+    "services_wanted": "in_home"
+   },
+   "military": {
+    "served": false
+   },
+   "bank": {
+    "name": "Example Bank",
+    "routing": "000000000",
+    "account": "0000987654",
+    "type": "checking"
+   },
+   "masonic": {
+    "is_member": false,
+    "widow_of_member": true,
+    "member_name": "Walter J. Example, Example Lodge No. 999",
+    "member_number": "",
+    "other_bodies": "Order of the Eastern Star (fictional chapter)",
+    "other_orgs": "Example Community Church"
+   },
+   "legal": {
+    "poa_finance": true,
+    "poa_health": false,
+    "directive": false,
+    "polst": false,
+    "will": true,
+    "guardian": false
+   },
+   "rep": {
+    "designate": true,
+    "receive_notices": true,
+    "has_poa": true,
+    "name": "Robert Example (son)",
+    "phone": "509-555-0178",
+    "email": "robert.example@example.com",
+    "address": "88 Placeholder Road, Spokane, WA 99203"
+   },
+   "navigator": {
+    "name": "Lodge Benefits Navigator (placeholder name)",
+    "address": "PO Box 0000, Issaquah, WA 98027",
+    "phone": "425-555-0100"
+   },
+   "voter": {
+    "register": false
+   },
+   "relief": {
+    "enough_food_7_days": true,
+    "housing_at_risk": true,
+    "chronic_condition": true,
+    "other_conditions": "Furnace failed Dec 10; using space heaters",
+    "request": "Help paying to repair or replace the furnace in my rented unit's share, plus one month's rent ($875) while Robert's paid caregiver hours are being approved. Landlord quote and repair estimate attached.",
+    "amount": 1675,
+    "used_family_loans": true,
+    "used_agencies": true,
+    "used_other": "Spokane utility assistance (fictional)"
+   },
+   "expenses": [
+    {
+     "name": "Electric and heat",
+     "monthly_cost": 160
+    },
+    {
+     "name": "Food",
+     "monthly_cost": 300
+    },
+    {
+     "name": "Phone",
+     "monthly_cost": 45
+    },
+    {
+     "name": "Medicine copays",
+     "monthly_cost": 38
+    }
+   ]
+  }
+ },
+ {
+  "id": "sample_brother",
+  "label": "Harold, 66",
+  "note": "A Mason about to retire, married",
+  "record": {
+   "applicant": {
+    "first": "Harold",
+    "middle": "Edwin",
+    "last": "Testman",
+    "ssn": "900-55-0001",
+    "dob": "08/20/1960",
+    "birth_place": "Yakima, Washington",
+    "sex": "Male",
+    "us_citizen": true,
+    "wa_resident": true,
+    "unable_to_work": false,
+    "railroad_5yrs": false
+   },
+   "contact": {
+    "street": "100 Sample Street",
+    "city": "Ellensburg",
+    "state": "WA",
+    "zip": "98926",
+    "county": "Kittitas",
+    "phone": "509-555-0142",
+    "cell": "509-555-0143",
+    "email": "harold.testman@example.com"
+   },
+   "marital_status": "married_together",
+   "spouse": {
+    "first": "Margaret",
+    "middle": "Ann",
+    "last": "Testman",
+    "maiden_name": "Example",
+    "ssn": "900-55-0002",
+    "dob": "02/11/1962",
+    "sex": "Female",
+    "us_citizen": true,
+    "marriage_date": "06/16/1984",
+    "marriage_place": "Ellensburg, WA",
+    "performed_by_official": true,
+    "receiving_ss": true
+   },
+   "prior_marriages": [],
+   "children": [
+    {
+     "name": "Daniel Testman",
+     "dob": "04/02/1988",
+     "relationship": "son",
+     "under_18_or_disabled": false
+    }
+   ],
+   "employers": [
+    {
+     "name": "Kittitas Valley Irrigation Co. (fictional)",
+     "address": "500 Canal Road",
+     "city": "Ellensburg",
+     "state": "WA",
+     "zip": "98926",
+     "phone": "509-555-0190",
+     "began": "03/1995",
+     "ended": "11/2026"
+    }
+   ],
+   "work": {
+    "covered_every_year_since_1978": true,
+    "earnings_last_year": 68400,
+    "earnings_this_year": 61200,
+    "self_employed": false,
+    "wa_cares_years": 4
+   },
+   "ss": {
+    "receiving": false,
+    "start_choice": "full_retirement_age",
+    "enroll_part_b": false,
+    "file_ssi": false
+   },
+   "medicare": {
+    "number": "1EG4TE5MK73",
+    "has_part_a": true,
+    "has_part_b": false,
+    "group_health_since_65": true,
+    "coverage_through_spouse": false,
+    "gh_employer_index": 1,
+    "gh_work_start": "03/1995",
+    "gh_work_end": "11/2026",
+    "gh_cov_start": "03/1995",
+    "gh_cov_end": "11/2026",
+    "intl_volunteer": false,
+    "required_by_other": false,
+    "part_b_start": "enroll_month"
+   },
+   "income": [
+    {
+     "type": "Retirement or Pension",
+     "who": "Harold E. Testman",
+     "monthly_gross": 2100
+    },
+    {
+     "type": "Social Security",
+     "who": "Margaret A. Testman",
+     "monthly_gross": 1150
+    }
+   ],
+   "assets": [
+    {
+     "type": "Checking account",
+     "owner": "Harold and Margaret",
+     "location": "Example Credit Union",
+     "value": 8200
+    },
+    {
+     "type": "IRA",
+     "owner": "Harold E. Testman",
+     "location": "Example Brokerage",
+     "value": 96000
+    },
+    {
+     "type": "House, including the one you live in",
+     "owner": "Harold and Margaret",
+     "location": "Ellensburg",
+     "value": 410000
+    }
+   ],
+   "vehicles": [
+    {
+     "year": 2017,
+     "make": "Ford",
+     "model": "F-150",
+     "amount_owed": 0
+    }
+   ],
+   "home": {
+    "owns": true,
+    "address": "100 Sample Street, Ellensburg, WA 98926",
+    "value": 410000,
+    "loan_owed": 0
+   },
+   "military": {
+    "served": true,
+    "branch": "U.S. Army Reserve",
+    "entry_date": "11/05/1990",
+    "separation_date": "06/28/1991",
+    "discharge": "Honorable",
+    "has_dd214": true
+   },
+   "bank": {
+    "name": "Example Credit Union",
+    "routing": "000000000",
+    "account": "0000123456",
+    "type": "checking"
+   },
+   "masonic": {
+    "is_member": true,
+    "lodge_name": "Example",
+    "lodge_number": "999",
+    "years_member": 22,
+    "member_number": "000000",
+    "other_bodies": "Scottish Rite (fictional valley)"
+   },
+   "legal": {
+    "poa_finance": true,
+    "poa_health": true,
+    "directive": false,
+    "polst": false,
+    "will": true,
+    "guardian": false
+   },
+   "care": {
+    "adl_help": "",
+    "has_unpaid_caregiver": false,
+    "services_wanted": "none"
+   },
+   "navigator": {
+    "name": "Lodge Benefits Navigator (placeholder name)",
+    "address": "PO Box 0000, Issaquah, WA 98027",
+    "phone": "425-555-0100"
+   },
+   "rep": {
+    "designate": false
+   }
+  }
+ }
+]

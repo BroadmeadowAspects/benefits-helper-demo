@@ -4,8 +4,8 @@ One goal, two versions: help people find the benefits they've earned and get the
 
 | | V1 | V2 |
 | --- | --- | --- |
-| Who it's for | Masons | Everyone |
-| Stage | Working test version, kept as is | Design only |
+| Who it's for | Masons and their families | Everyone, including Masons |
+| Stage | Working test version, closed to new work for now | Design only |
 | Files | This folder | [`v2/`](v2/) |
 | Address | https://broadmeadowaspects.github.io/benefits-helper-demo/ | https://broadmeadowaspects.github.io/benefits-helper-demo/v2/ |
 
@@ -14,10 +14,17 @@ New design work goes in V2. The rest of this file is about V1.
 # V1 (test version)
 
 An installable web app demo: plain questions, what may fit, and official forms filled in and ready to sign.
+The first question asks about the person's tie to the Masons: a member, his wife or widow, or family through a father,
+grandfather or son. Anyone else is sent to V2. The app takes the person's word for it; nothing checks membership.
+
+Form rule: a box is ticked Yes or No only when the person's answers say so. A skipped question or "Not sure" stays blank.
+
+Before any public release, ask the Grand Lodge of Washington about using the square and compasses.
+
 Answers stay locked on the person's own phone; nothing is sent anywhere. Only made-up sample people are included.
 
 This repository holds the built app (served by GitHub Pages). These files are the source for the
-"Porch light" design (December 28, 2026). Do not rebuild over them with the older `masonic-app/build.py`.
+"Porch light" design (December 28, 2026), with the lodge look added December 30, 2026. Do not rebuild over them with the older `masonic-app/build.py`.
 
 To change the helper's name, the Mason contact details, the plain program names or the test label, edit `plain.js`.
 Everyday bills (food, medicine, utilities, property tax, phone) live in `bills.js`. Its income limits and prices change every

@@ -1,7 +1,7 @@
 {
- "name": "Benefits Helper",
+ "name": "Benefits Helper for Masons",
  "short_name": "Benefits",
- "description": "Plain questions, what may fit, and your forms filled in. Everything stays locked on your phone.",
+ "description": "For Masons and their families: plain questions, what may fit, and your forms filled in. Everything stays locked on your phone.",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
