@@ -1,4 +1,17 @@
-# Benefits Helper (test version)
+# Benefits Helper
+
+One goal, two versions: help people find the benefits they've earned and get the forms filled in.
+
+| | V1 | V2 |
+| --- | --- | --- |
+| Who it's for | Masons | Everyone |
+| Stage | Working test version, kept as is | Design only |
+| Files | This folder | [`v2/`](v2/) |
+| Address | https://broadmeadowaspects.github.io/benefits-helper-demo/ | https://broadmeadowaspects.github.io/benefits-helper-demo/v2/ |
+
+New design work goes in V2. The rest of this file is about V1.
+
+# V1 (test version)
 
 An installable web app demo: plain questions, what may fit, and official forms filled in and ready to sign.
 Answers stay locked on the person's own phone; nothing is sent anywhere. Only made-up sample people are included.
