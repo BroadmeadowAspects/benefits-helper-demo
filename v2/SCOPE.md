@@ -13,9 +13,9 @@ V2 helps in two ways: it fills in forms, and it tells people about help they may
 | National parks Senior Pass | 62 and older: $20 a year or $80 for life (2026) | National Park Service | [nps.gov](https://www.nps.gov/findapark/passes.htm), December 30, 2026 |
 | Eldercare Locator | A person who finds local help: 800-677-1116 | Federal | [acl.gov](https://acl.gov/help/getting-started), December 30, 2026 |
 
-## To check next: more government programs
+## In the Washington test version
 
-None of these has been checked yet.
+Checked December 30, 2026. Details, phone numbers and limits are in `services.js`.
 
 - Reduced bus and train fares
 - Free tax help for older adults

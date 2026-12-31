@@ -547,7 +547,7 @@
   /** Not a Mason and no Mason in the family: V1 stops here and points to V2. */
   function scrV2() {
     frame("This version is for Masons and their families", h("div", {},
-      h("p", {}, "Benefits Helper Version 2 is for everyone. It's still being built, so it can't fill in forms yet."),
+      h("p", {}, "Benefits Helper Version 2 is for everyone. It covers Washington and is still a test version."),
       h("a", { class: "btn primary", href: "v2/" }, "See Version 2"),
       h("h2", { class: "gap" }, "Need help today?"),
       h("p", {}, "The Eldercare Locator is a free government service that finds help near you."),

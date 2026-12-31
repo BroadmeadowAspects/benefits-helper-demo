@@ -5,11 +5,11 @@ One goal, two versions: help people find the benefits they've earned and get the
 | | V1 | V2 |
 | --- | --- | --- |
 | Who it's for | Masons and their families | Everyone, including Masons |
-| Stage | Working test version, closed to new work for now | Design only |
+| Stage | Working test version, closed to new work for now | Working test version for Washington |
 | Files | This folder | [`v2/`](v2/) |
 | Address | https://broadmeadowaspects.github.io/benefits-helper-demo/ | https://broadmeadowaspects.github.io/benefits-helper-demo/v2/ |
 
-New design work goes in V2. The rest of this file is about V1.
+New work goes in V2. V2 borrows four folders from V1: `pyodide/`, `py/`, `ocr/` and `forms/`. Don't move or rename them. The rest of this file is about V1.
 
 # V1 (test version)
 
