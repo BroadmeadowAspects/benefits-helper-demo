@@ -34,7 +34,7 @@ See [SCOPE.md](SCOPE.md) for what V2 covers.
 - Nine tap questions, then what may fit, using V1's program limits.
 - Follow-up for each mailed form: a date to check, what to say on the phone, and what to do after a yes, a no or "we need more."
 - More help for you: 21 Washington services, with the ones that fit listed first.
-- A travel passport with 12 stamps. Stamps are for what the person does, never for what an office decides.
+- A travel passport with 12 stamps. Stamps are for what the person does, never for what an office decides. They show only after a step is done, on a resting screen, never as a pop-up. The first one comes with a short intro.
 - Reminders by calendar file. Willa's own pop-ups only show while the app is open.
 
 ## Before real people use it

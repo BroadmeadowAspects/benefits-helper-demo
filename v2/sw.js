@@ -1,6 +1,6 @@
 /* Keeps Version 2 on the phone so it works with no internet. Cache names start with bh2- because Version 1 deletes names that start with benefits-helper-.
    The big shared parts (the form filler, the picture reader and the blank forms) come from the folder above and are saved the first time they're used. */
-const VERSION = "2358d7494d04";
+const VERSION = "7d1c406f492c";
 const FILES = ["./", "index.html", "app.css", "app.js", "art.js", "bills.js", "services.js", "scan.js", "typing.js", "worker.js", "manifest.webmanifest", "fonts/np-500.woff2", "fonts/np-700.woff2", "fonts/np-800.woff2", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "samples/id.jpg", "samples/medicare.jpg", "samples/letter.jpg", "samples/yes.jpg", "samples/more.jpg", "samples/no.jpg"];
 const OWN = "bh2-app-" + VERSION, BIG = "bh2-shared-4fecaac6df1d";
 self.addEventListener("install", (e) => e.waitUntil(caches.open(OWN).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting())));

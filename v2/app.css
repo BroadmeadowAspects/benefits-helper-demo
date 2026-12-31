@@ -118,6 +118,18 @@ mark{background:#FFE08A;color:inherit;font-weight:700;padding:0 .3rem}
 .gear li{padding:.5rem .2rem;border-radius:10px;background:rgba(255,255,255,.45)}
 .gear li.on{background:#fff;font-weight:700}
 .gear b{display:block;font-size:1.4rem}
+.earned{display:flex;align-items:center;gap:.8rem;padding:.7rem 0;border-top:2px solid rgba(255,255,255,.3);border-bottom:2px solid rgba(255,255,255,.3)}
+.map .earned{border-color:rgba(20,50,31,.25)}
+.earned p{flex:1;line-height:1.25}
+.earned .pics{display:flex;flex:none}
+.earned .stamp{width:60px;height:60px}
+.earned .stamp+.stamp{margin-left:-.7rem}
+#seal{flex:none;width:86px;height:86px}
+.sealed{animation:seal .45s cubic-bezier(.3,1.5,.5,1) both}
+@keyframes seal{from{transform:scale(1.7) rotate(-14deg);opacity:0}}
+.firstpic{display:flex;align-items:center;justify-content:center;gap:1rem}
+.firstpic>svg:first-child{width:44%;height:auto}
+.firstpic .stamp{width:132px;height:132px;animation:seal .5s cubic-bezier(.3,1.5,.5,1) .5s both}
 .toast{position:fixed;left:50%;top:calc(3.6rem + env(safe-area-inset-top));pointer-events:none;transform:translateX(-50%);background:#fff;color:var(--ink);font-weight:700;padding:.7rem 1.1rem;border-radius:14px;box-shadow:0 0 0 4px var(--gold);display:flex;gap:.8rem;align-items:center;width:max-content;max-width:min(92vw,27rem);z-index:5;animation:up .35s ease-out}
 .toast svg{width:52px;height:52px;flex:none}
 @keyframes up{from{transform:translate(-50%,-60px)}}
