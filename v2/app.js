@@ -181,7 +181,7 @@
     return new Promise((ok, no) => c.toBlob((x) => (x ? ok(x) : no(new Error("no picture"))), "image/jpeg", 0.88));
   }
   let shot = null, facts_ = null; // the picture in hand, and what was read from it
-  const files = (capture, then) => { const i = h("input", { type: "file", accept: "image/*", ...(capture ? { capture: "environment" } : {}), "aria-label": capture ? "Take a picture" : "Choose a picture", class: "sr", tabindex: "-1" }); i.addEventListener("change", () => i.files[0] && then(i.files[0])); return i; };
+  const files = (capture, then) => { const i = h("input", { type: "file", accept: "image/*", ...(capture ? { capture: "environment" } : {}), "aria-label": capture ? "Take a picture" : "Choose a picture", class: "sr", tabindex: "-1", "aria-hidden": "true" }); i.addEventListener("change", () => i.files[0] && then(i.files[0])); return i; };
   function camera(o) {
     const got = async (f) => { try { shot = await shrink(f); } catch (e) { const m = $("#camerr"); m.hidden = false; m.textContent = "I can't open that picture. Try taking a new one."; return; } o.then(); };
     const take = files(true, got), pickOne = files(false, got);
@@ -191,7 +191,7 @@
       low(btn("Take a picture", () => take.click(), "", CAM), o.samples.map(([t, f]) => btn(t, async () => { shot = await (await fetch("samples/" + f + ".jpg")).blob(); o.then(); }, "line")), h("div", { class: "two" }, btn("Choose a photo", () => pickOne.click(), "quiet"), btn(o.noneText || "I don't have it", o.none, "quiet"))));
   }
   R.cam = (k) => { const q = PAPER[k] || PAPER.id; k = PAPER[k] ? k : "id"; if (self.Scan) fetch("../ocr/core.wasm.js").catch(() => {});
-    camera({ ground: q.k, where: q.where, title: "Show me " + your() + " " + q.title, fills: "Fills in the " + FORMS[q.fills].form, floor: k, alt: "A " + q.title + " lined up inside the picture frame", box: q.box, card: q.card, tip: q.tip, samples: [["Try it with a made-up one", q.sample]], then: () => go("reading", k), none: () => go("none", k) }); };
+    camera({ ground: q.k, where: q.where, title: "Show me " + your() + " " + q.title, fills: "Fills in the " + FORMS[q.fills].form, floor: k, alt: (q.title === "ID" ? "An " : "A ") + q.title + " lined up inside the picture frame", box: q.box, card: q.card, tip: q.tip, samples: [["Try it with a made-up one", q.sample]], then: () => go("reading", k), none: () => go("none", k) }); };
   R.reading = async (k) => {
     if (!shot) return swap(k === "reply" ? "home" : "cam", k === "reply" ? undefined : k); const g = k === "reply" ? "homeW" : PAPER[k].k, url = URL.createObjectURL(shot); let stop = false;
     show({ ground: g, nav: false }, h1("Reading it now"), p("This stays on your phone. It can take up to a minute."), h("div", { class: "read" }, h("img", { src: url, alt: "The picture you took" })), low(perch(), btn("Stop, and I'll type it", () => { stop = true; facts_ = { kind: null, facts: {} }; swap(k === "reply" ? "said" : "check", k === "reply" ? R._reply : k); }, "quiet")));
